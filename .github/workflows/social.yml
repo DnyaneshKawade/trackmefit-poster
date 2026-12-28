@@ -7,6 +7,9 @@ name: Social
 # It runs only while the app repo is private; while it is public, the app
 # repo's own job posts, so the two never both post.
 on:
+  # The main timer is in Supabase (pg_cron), which starts this workflow at
+  # each slot through workflow_dispatch, because GitHub's own timer is late or
+  # silent. GitHub's timer below stays as a backup; a slot never posts twice.
   schedule:
     # Four posts a day (DK, 28 Dec 2026), one per slot: 8:30 AM pictures,
     # 1 PM reel, 6:30 PM pictures, 9 PM reel, India time. GitHub starts timed
@@ -113,7 +116,7 @@ jobs:
       - name: Tell DK if posting failed
         # A new issue here emails the repo owner. One open issue at a time;
         # later failures add a comment to it.
-        if: failure() && github.event_name == 'schedule'
+        if: failure() && (github.event_name == 'schedule' || github.event.inputs.mode == 'post' || github.event.inputs.mode == 'engage')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -130,7 +133,7 @@ jobs:
   # GitHub turns off timed runs in a public repo after 60 days with no
   # activity. One small commit a month keeps them on, with no one looking.
   keepalive:
-    if: github.event.schedule == '23 4,8,14,16 * * *'
+    if: github.event.schedule == '23 4,8,14,16 * * *' || github.event.inputs.mode == 'engage'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
