@@ -1,0 +1,88 @@
+name: Social
+
+# Timed Instagram and Facebook posts for Track Me Fit (T-312).
+# The app's code lives in a private repo. This public repo holds only this
+# file, so the runs use GitHub's free minutes for public repos. Each run reads
+# the app's code with a read-only key and runs its poster (social/run.ts).
+# It runs only while the app repo is private; while it is public, the app
+# repo's own job posts, so the two never both post.
+on:
+  schedule:
+    - cron: '7,37 2-7 * * *' # morning slot, 7:30 AM to 1 PM India time
+    - cron: '7,37 13-18 * * *' # evening slot, 6:30 PM to midnight India time
+    - cron: '23 4,15 * * *' # an hour after each post: answer early comments
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'preview (draw only, nothing posts), post or engage'
+        default: preview
+
+concurrency:
+  group: social
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  APP_REPO: DnyaneshKawade/TrackMeFit
+
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+    steps:
+      - name: What to do
+        id: plan
+        env:
+          GH_TOKEN: ${{ secrets.APP_REPO_TOKEN }}
+        run: |
+          mode="${{ github.event.inputs.mode }}"
+          if [ -z "$mode" ]; then
+            case "${{ github.event.schedule }}" in "23 4,15 * * *") mode=engage ;; *) mode=post ;; esac
+          fi
+          if [ -z "$GH_TOKEN" ] || [ -z "$META_PAGE_TOKEN" ] || [ -z "$SUPABASE_SERVICE_KEY" ] || [ -z "$SUPABASE_URL" ]; then
+            echo "A key is missing, so nothing to do."
+            mode=none
+          elif [ "${{ github.event_name }}" = "schedule" ] && [ "$(gh api "repos/$APP_REPO" --jq .private)" != "true" ]; then
+            echo "The app repo is public, so its own job posts."
+            mode=none
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        if: steps.plan.outputs.mode != 'none'
+        with:
+          repository: ${{ env.APP_REPO }}
+          token: ${{ secrets.APP_REPO_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        if: steps.plan.outputs.mode != 'none'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - if: steps.plan.outputs.mode != 'none'
+        run: npm ci --no-audit --no-fund > /dev/null
+      - name: Is a post due now?
+        id: due
+        if: steps.plan.outputs.mode == 'post'
+        run: npx vite-node social/run.ts due
+      - name: Browser and the test app (to draw posts and record reels)
+        if: (steps.plan.outputs.mode == 'post' && steps.due.outputs.due == 'yes') || steps.plan.outputs.mode == 'preview'
+        run: |
+          npx playwright install --with-deps chromium > /dev/null
+          sudo apt-get install -y --no-install-recommends ffmpeg > /dev/null
+          npx vite --config e2e/vite.config.ts --port 5390 > /tmp/app.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:5390 > /dev/null && exit 0; sleep 2; done; echo "The test app did not start."; exit 1
+      - name: Post
+        if: steps.plan.outputs.mode == 'post' && steps.due.outputs.due == 'yes'
+        run: npx vite-node social/run.ts post
+      - name: Read numbers and answer comments
+        if: (steps.plan.outputs.mode == 'post' && steps.due.outputs.due == 'yes') || steps.plan.outputs.mode == 'engage'
+        run: npx vite-node social/run.ts engage
+      - name: Draw only (preview)
+        if: steps.plan.outputs.mode == 'preview'
+        run: npx vite-node social/run.ts preview
