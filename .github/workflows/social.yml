@@ -34,6 +34,9 @@ env:
 jobs:
   run:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
     timeout-minutes: 25
     env:
       META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
@@ -107,6 +110,23 @@ jobs:
         if: steps.plan.outputs.mode == 'preview'
         run: npx vite-node social/run.ts preview
 
+      - name: Tell DK if posting failed
+        # A new issue here emails the repo owner. One open issue at a time;
+        # later failures add a comment to it.
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          open=$(gh issue list -R "${{ github.repository }}" --state open --label posting-stopped --json number --jq '.[0].number' 2>/dev/null || true)
+          if [ -n "$open" ]; then
+            gh issue comment "$open" -R "${{ github.repository }}" --body "Failed again: $url"
+          else
+            gh label create posting-stopped -R "${{ github.repository }}" --color d73a4a --force > /dev/null
+            gh issue create -R "${{ github.repository }}" --label posting-stopped --assignee "${{ github.repository_owner }}" \
+              --title "Instagram posting failed" \
+              --body "A timed run failed, so a post may not have gone out. Run: $url. Ask Claude in the Track Me Fit project to look. Close this issue once it is fixed."
+          fi
   # GitHub turns off timed runs in a public repo after 60 days with no
   # activity. One small commit a month keeps them on, with no one looking.
   keepalive:
