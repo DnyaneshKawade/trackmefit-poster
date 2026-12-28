@@ -8,9 +8,13 @@ name: Social
 # repo's own job posts, so the two never both post.
 on:
   schedule:
-    - cron: '7,37 2-7 * * *' # morning slot, 7:30 AM to 1 PM India time
-    - cron: '7,37 13-18 * * *' # evening slot, 6:30 PM to midnight India time
-    - cron: '23 4,15 * * *' # an hour after each post: answer early comments
+    # Four posts a day (DK, 28 Dec 2026), one per slot: 8:30 AM pictures,
+    # 1 PM reel, 6:30 PM pictures, 9 PM reel, India time. GitHub starts timed
+    # runs late or skips them, so runs try every 30 minutes, away from :00. The
+    # first run in a slot's window posts; the rest see it is done and stop
+    # (slot rules: SLOTS and slotNow in social/plan.ts).
+    - cron: '7,37 3-18 * * *'
+    - cron: '23 4,8,14,16 * * *' # about an hour after each post: answer early comments
   workflow_dispatch:
     inputs:
       mode:
@@ -43,7 +47,7 @@ jobs:
         run: |
           mode="${{ github.event.inputs.mode }}"
           if [ -z "$mode" ]; then
-            case "${{ github.event.schedule }}" in "23 4,15 * * *") mode=engage ;; *) mode=post ;; esac
+            case "${{ github.event.schedule }}" in "23 4,8,14,16 * * *") mode=engage ;; *) mode=post ;; esac
           fi
           if [ -z "$GH_TOKEN" ] || [ -z "$META_PAGE_TOKEN" ] || [ -z "$SUPABASE_SERVICE_KEY" ] || [ -z "$SUPABASE_URL" ]; then
             echo "A key is missing, so nothing to do."
