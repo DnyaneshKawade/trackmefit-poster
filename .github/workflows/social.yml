@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'preview (draw only, nothing posts), post or engage'
+        description: 'check (the Page key, nothing posts), preview (draw only), post or engage'
         default: preview
 
 concurrency:
@@ -53,18 +53,30 @@ jobs:
             mode=none
           fi
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
+      - name: Check the Page key (nothing posts)
+        if: github.event.inputs.mode == 'check'
+        run: |
+          g=https://graph.facebook.com/v26.0
+          me=$(curl -sG "$g/me" --data-urlencode "fields=id,instagram_business_account" --data-urlencode "access_token=$META_PAGE_TOKEN")
+          d=$(curl -sG "$g/debug_token" --data-urlencode "input_token=$META_PAGE_TOKEN" --data-urlencode "access_token=$META_PAGE_TOKEN")
+          echo "Key works: $(echo "$d" | jq -r '.data.is_valid // false')"
+          echo "Key type (should be PAGE): $(echo "$d" | jq -r '.data.type // "unknown"')"
+          echo "Ends on (0 means never): $(echo "$d" | jq -r '.data.expires_at // "unknown"')"
+          echo "Instagram account linked: $(echo "$me" | jq -r 'if .instagram_business_account then "yes" else "no" end')"
+          echo "Permissions: $(echo "$d" | jq -r '(.data.scopes // []) | join(", ")')"
+          echo "Meta error, if any: $(echo "$me $d" | jq -rs 'map(.error.message // empty) | join("; ")')"
       - uses: actions/checkout@v7
-        if: steps.plan.outputs.mode != 'none'
+        if: steps.plan.outputs.mode != 'none' && steps.plan.outputs.mode != 'check'
         with:
           repository: ${{ env.APP_REPO }}
           token: ${{ secrets.APP_REPO_TOKEN }}
           persist-credentials: false
       - uses: actions/setup-node@v7
-        if: steps.plan.outputs.mode != 'none'
+        if: steps.plan.outputs.mode != 'none' && steps.plan.outputs.mode != 'check'
         with:
           node-version-file: .nvmrc
           cache: npm
-      - if: steps.plan.outputs.mode != 'none'
+      - if: steps.plan.outputs.mode != 'none' && steps.plan.outputs.mode != 'check'
         run: npm ci --no-audit --no-fund > /dev/null
       - name: Is a post due now?
         id: due
