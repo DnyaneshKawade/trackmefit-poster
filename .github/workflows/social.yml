@@ -59,6 +59,8 @@ jobs:
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
       - name: Check the Page key (nothing posts)
         if: github.event.inputs.mode == 'check'
+        env:
+          APP_TOKEN: ${{ secrets.APP_REPO_TOKEN }}
         run: |
           g=https://graph.facebook.com/v26.0
           me=$(curl -sG "$g/me" --data-urlencode "fields=id,instagram_business_account" --data-urlencode "access_token=$META_PAGE_TOKEN")
@@ -68,6 +70,8 @@ jobs:
           echo "Ends on (0 means never): $(echo "$d" | jq -r '.data.expires_at // "unknown"')"
           echo "Instagram account linked: $(echo "$me" | jq -r 'if .instagram_business_account then "yes" else "no" end')"
           echo "Permissions: $(echo "$d" | jq -r '(.data.scopes // []) | join(", ")')"
+          echo "Data access ends on (unix time): $(echo "$d" | jq -r '.data.data_access_expires_at // "unknown"')"
+          echo "App repo key ends on: $(curl -sI -H "Authorization: Bearer $APP_TOKEN" https://api.github.com/repos/$APP_REPO | tr -d '\r' | grep -i '^github-authentication-token-expiration' | cut -d' ' -f2- || true)"
           echo "Meta error, if any: $(echo "$me $d" | jq -rs 'map(.error.message // empty) | join("; ")')"
       - uses: actions/checkout@v7
         if: steps.plan.outputs.mode != 'none' && steps.plan.outputs.mode != 'check'
