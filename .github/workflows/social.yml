@@ -115,6 +115,35 @@ jobs:
         if: steps.plan.outputs.mode == 'preview'
         run: npx vite-node social/run.ts preview
 
+      - name: Tell DK when content runs low
+        # The app's run writes this file when a fixed list has under 30 days left.
+        if: always() && hashFiles('low-stock.txt') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create content-low -R "${{ github.repository }}" --color fbca04 --force > /dev/null
+          if [ -z "$(gh issue list -R "${{ github.repository }}" --state open --label content-low --json number --jq '.[0].number')" ]; then
+            gh issue create -R "${{ github.repository }}" --label content-low --assignee "${{ github.repository_owner }}" \
+              --title "Some post types are running low" --body "$(cat low-stock.txt) Posting goes on: the tool fills in with posts it makes from data. Ask Claude in the Track Me Fit project for a new batch if you like."
+          fi
+      - name: Tell DK 3 weeks before a key runs out
+        # Meta's data access ends about every 90 days; GitHub keys end once a year.
+        if: steps.plan.outputs.mode == 'engage' || steps.plan.outputs.mode == 'post'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_TOKEN: ${{ secrets.APP_REPO_TOKEN }}
+        run: |
+          now=$(date +%s); soon=$((now + 21*86400)); msg=""
+          d=$(curl -sG "https://graph.facebook.com/v26.0/debug_token" --data-urlencode "input_token=$META_PAGE_TOKEN" --data-urlencode "access_token=$META_PAGE_TOKEN")
+          meta=$(echo "$d" | jq -r '.data.data_access_expires_at // 0')
+          if [ "$meta" != "0" ] && [ "$meta" -lt "$soon" ]; then msg="$msg- Meta data access ends on $(date -u -d @$meta +%d-%b-%Y). Make a new Page key and update the META_PAGE_TOKEN secret (steps in docs/social-poster.md)."$'\n'; fi
+          gh_end=$(curl -sI -H "Authorization: Bearer $APP_TOKEN" "https://api.github.com/repos/$APP_REPO" | tr -d '\r' | grep -i '^github-authentication-token-expiration' | cut -d' ' -f2- || true)
+          if [ -n "$gh_end" ] && [ "$(date -d "$gh_end" +%s)" -lt "$soon" ]; then msg="$msg- The APP_REPO_TOKEN key ends on $gh_end. Also renew the Supabase poster_start_key around the same date."$'\n'; fi
+          [ -z "$msg" ] && exit 0
+          gh label create key-renewal -R "${{ github.repository }}" --color 0e8a16 --force > /dev/null
+          if [ -z "$(gh issue list -R "${{ github.repository }}" --state open --label key-renewal --json number --jq '.[0].number')" ]; then
+            gh issue create -R "${{ github.repository }}" --label key-renewal --assignee "${{ github.repository_owner }}" --title "Renew a key soon" --body "$msg Close this issue once it is done."
+          fi
       - name: Tell DK if posting failed
         # A new issue here emails the repo owner. One open issue at a time;
         # later failures add a comment to it.
