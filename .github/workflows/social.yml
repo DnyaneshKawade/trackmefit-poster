@@ -23,6 +23,9 @@ on:
       mode:
         description: 'check (the Page key, nothing posts), preview (draw only), post or engage'
         default: preview
+      slot:
+        description: 'optional: post for this slot now (early, quiz, tea, wod, meme, late...); a slot never posts twice a day'
+        default: ''
 
 concurrency:
   group: social
@@ -33,6 +36,7 @@ permissions:
 
 env:
   APP_REPO: DnyaneshKawade/TrackMeFit
+  SLOT: ${{ github.event.inputs.slot }}
 
 jobs:
   run:
