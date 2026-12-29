@@ -78,6 +78,8 @@ jobs:
           echo "Permissions: $(echo "$d" | jq -r '(.data.scopes // []) | join(", ")')"
           echo "Data access ends on (unix time): $(echo "$d" | jq -r '.data.data_access_expires_at // "unknown"')"
           echo "App repo key ends on: $(curl -sI -H "Authorization: Bearer $APP_TOKEN" https://api.github.com/repos/$APP_REPO | tr -d '\r' | grep -i '^github-authentication-token-expiration' | cut -d' ' -f2- || true)"
+          ig=$(echo "$me" | jq -r '.instagram_business_account.id // empty')
+          [ -n "$ig" ] && curl -sG "$g/$ig/media" --data-urlencode "fields=timestamp,media_type,permalink" --data-urlencode "limit=4" --data-urlencode "access_token=$META_PAGE_TOKEN" | jq -r '.data[]? | "Latest Instagram post: \(.timestamp) \(.media_type) \(.permalink)"'
           echo "Meta error, if any: $(echo "$me $d" | jq -rs 'map(.error.message // empty) | join("; ")')"
       - uses: actions/checkout@v7
         if: steps.plan.outputs.mode != 'none' && steps.plan.outputs.mode != 'check'
