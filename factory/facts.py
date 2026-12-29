@@ -20,8 +20,8 @@ BAD = re.compile(r"\b(drugs?|doping|dope|alcohol\w*|died|dies|death|dead|killed|
 
 PROMPT = (
     "Turn this checked fact into one short Instagram post for a fitness page. "
-    "Give a hook of up to 10 words that opens a curiosity gap (a question or a surprising claim), then || , "
-    "then the fact in up to 25 simple words. Keep every name, number and year exactly as in the fact. "
+    "Write exactly: a hook of up to 10 words that opens a curiosity gap (a question or a surprising claim), then ' || ', "
+    "then the fact in up to 25 simple words. Example: Kidnapped at six, then a famous strongman? || Bodybuilder Hippolyte Triat was kidnapped at age six and sold to acrobats. Keep every name, number and year exactly as in the fact. "
     "Add nothing that is not in the fact. Do not say 'today'. No hashtags or emojis.\n\nFact: {fact}"
 )
 
@@ -29,8 +29,15 @@ PROMPT = (
 _ROWS = None
 
 
+WORDS = {w: str(i) for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split())}
+WORDS.update({"first": "1", "second": "2", "third": "3", "fourth": "4", "fifth": "5", "twice": "2", "once": "1"})
+
+
 def nums(t):
-    return set(re.findall(r"\d[\d,.]*", t.replace(",", "")))
+    """Numbers in a text, with number words (six, second) read as digits, and 2nd read as 2."""
+    t = re.sub(r"\b(" + "|".join(WORDS) + r")\b", lambda m: WORDS[m.group(1).lower()], t.replace(",", ""), flags=re.I)
+    t = re.sub(r"(\d)(st|nd|rd|th)\b", r"\1", t)
+    return set(re.findall(r"\d+(?:\.\d+)?", t))
 
 
 def candidates():
@@ -85,9 +92,13 @@ def make(llm, clean_judge, done, limit=10**9):
             out = llm.create_chat_completion(messages=[{"role": "user", "content": PROMPT.format(fact=r["fact"])}], temperature=0.4, max_tokens=120)
             text = " ".join(out["choices"][0]["message"]["content"].split())
             text = re.sub(r"^(hook|post)\s*:\s*", "", text, flags=re.I).replace("Fact:", "").strip()
-            if "||" not in text:
+            parts = [p.strip().strip('"') for p in text.split("||") if p.strip()]
+            if len(parts) == 1 and "?" in parts[0][:-1]:
+                q = parts[0].index("?") + 1
+                parts = [parts[0][:q], parts[0][q:].strip()]
+            if len(parts) != 2:
                 continue
-            hook, body = [p.strip().strip('"') for p in text.split("||", 1)]
+            hook, body = parts
             # Truth check: no number may appear that the original fact does not have.
             reason = None
             if not nums(hook + " " + body) <= nums(r["fact"]):
