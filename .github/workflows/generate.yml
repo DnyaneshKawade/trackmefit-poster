@@ -7,6 +7,9 @@ on:
       minutes:
         description: Minutes to run the model
         default: '300'
+      only:
+        description: 'optional: fact to make only facts (tests)'
+        default: ''
 permissions:
   contents: write
   actions: write
@@ -28,6 +31,7 @@ jobs:
         id: gen
         env:
           MINUTES: ${{ github.event.inputs.minutes || '300' }}
+          ONLY: ${{ github.event.inputs.only }}
         run: PYTHONPATH=factory python factory/generate.py
       - name: Save what was made
         if: always()

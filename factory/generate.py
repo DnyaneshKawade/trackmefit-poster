@@ -130,7 +130,7 @@ def main():
         todo = [k for k in OUT if len(have[k]) < TARGET]
         if not todo and facts_done:
             break
-        if not facts_done and (not todo or random.random() < 0.3):
+        if not facts_done and (not todo or os.environ.get("ONLY") == "fact" or random.random() < 0.3):
             facts_done = facts.make(llm, ok, lambda: time.time() >= end, limit=8)
             continue
         kind = random.choice(todo)
