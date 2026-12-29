@@ -20,18 +20,27 @@ TOPICS = [
     "chai and biscuits", "the treadmill", "stairs", "deadlifts", "squats", "push-ups", "pull-ups",
 ]
 
+# Research-based writing rules (same as social/principles.ts in the app): curiosity gap (Loewenstein 1994),
+# self-reference "you" (Meyers-Levy 1996), contrast and pattern interrupt, concrete numbers, one plan for today
+# (Gollwitzer 2006), and lines people send to a friend (Mosseri: sends are Instagram's strongest reach signal).
+STYLE = (
+    " Write like the best Instagram fitness pages: the first 3 words must stop the scroll. Use one of these hooks: "
+    "a hard contrast (X vs Y), a blunt truth people avoid, a surprising number, a question that opens a gap, or 'you' talking "
+    "straight to the reader. Make each line something a person would send to a gym friend. No two lines may start the same way."
+)
+
 PROMPTS = {
     "dark": (
         "Write {n} short, original gym motivation lines in a dark, blunt, serious style, about {topic}. "
         "Rules: each line 4 to 12 words, simple English, speak to 'you', about effort, habits and excuses. "
         "Never mock anyone's body, weight or looks. No swearing, no violence, no death, no religion, no famous names, "
-        "no quotes from others, no medical claims, no hashtags or emojis. One line per row, no numbering."
+        "no quotes from others, no medical claims, no hashtags or emojis. One line per row, no numbering." + STYLE
     ),
     "meme": (
         "Write {n} short, original, clean gym memes about {topic}, relatable and funny for Indian gym-goers. "
         "Format each as: setup || punchline. Setup up to 10 words, punchline up to 12 words. Simple English. "
         "Never mock anyone's body, weight, looks, gender or religion. No swearing, no alcohol or drugs, no famous names, "
-        "no hashtags or emojis. One meme per row, no numbering."
+        "no hashtags or emojis. One meme per row, no numbering." + STYLE
     ),
 }
 
