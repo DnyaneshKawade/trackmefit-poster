@@ -36,6 +36,8 @@ env:
 
 jobs:
   run:
+    # Emergency pause: set the repo variable POSTER_PAUSE to yes (Settings > Secrets and variables > Actions > Variables).
+    if: vars.POSTER_PAUSE != 'yes'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
