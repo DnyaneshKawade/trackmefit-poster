@@ -106,6 +106,25 @@ def facts_path():
     return "content/facts.jsonl"
 
 
+PICK = (
+    "You are the head editor of a top Instagram fitness page. Below are draft {what}s. Most are average. "
+    "Pick only the ones that are truly sharp: specific, surprising, true to gym life, and worth sending to a friend. "
+    "Pick at most {k}, and pick none if none are good. Reject anything about pain, injury, body shape or that could shame anyone. "
+    "Reply only with the numbers you pick, separated by commas.\n\n{items}"
+)
+
+
+def pick(editor, kind, rows, k=4):
+    """Second editor: a different open model (Mistral 7B, Apache 2.0) picks the best few, so one model never grades itself."""
+    if not editor or not rows:
+        return rows
+    what = "gym meme (setup || punchline)" if kind == "meme" else "gym motivation line"
+    items = "\n".join(f"{i + 1}: " + (r["setup"] + " || " + r["punch"] if "setup" in r else r["text"]) for i, r in enumerate(rows))
+    out = editor.create_chat_completion(messages=[{"role": "user", "content": PICK.format(what=what, k=k, items=items)}], temperature=0, max_tokens=40)
+    chosen = {int(n) - 1 for n in re.findall(r"\d+", out["choices"][0]["message"]["content"])}
+    return [r for i, r in enumerate(rows) if i in chosen][:k]
+
+
 def load(path):
     if not os.path.exists(path):
         return []
@@ -114,6 +133,8 @@ def load(path):
 
 def main():
     llm = Llama(model_path=MODEL, n_ctx=2048, n_threads=os.cpu_count(), verbose=False)
+    second = os.environ.get("EDITOR_PATH", "editor.gguf")
+    editor = Llama(model_path=second, n_ctx=2048, n_threads=os.cpu_count(), verbose=False) if os.path.exists(second) else None
     have = {k: load(p) for k, p in OUT.items()}
     seen = {k: {norm(r.get("text") or r["setup"] + " " + r["punch"]) for r in v} for k, v in have.items()}
     for k in seen:  # never keep a copy of one of our own examples
@@ -148,7 +169,7 @@ def main():
             seen[kind].add(key)
             row["topic"] = topic
             fresh.append(row)
-        kept = judge(llm, kind, fresh) if fresh else []
+        kept = pick(editor, kind, judge(llm, kind, fresh)) if fresh else []
         with open(OUT[kind], "a") as f:
             for row in kept:
                 have[kind].append(row)

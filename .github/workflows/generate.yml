@@ -27,6 +27,8 @@ jobs:
         run: pip install --quiet pyarrow llama-cpp-python --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
       - name: Download the open model (Qwen2.5 7B Instruct, Apache 2.0)
         run: curl -sL -o model.gguf https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF/resolve/main/Qwen2.5-7B-Instruct-Q4_K_M.gguf
+      - name: Download the second editor (Mistral 7B Instruct v0.3, Apache 2.0)
+        run: curl -sL -o editor.gguf https://huggingface.co/bartowski/Mistral-7B-Instruct-v0.3-GGUF/resolve/main/Mistral-7B-Instruct-v0.3-Q4_K_M.gguf
       - name: Write lines
         id: gen
         env:
