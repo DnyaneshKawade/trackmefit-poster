@@ -102,10 +102,19 @@ def main():
     seen = {k: {norm(r.get("text") or r["setup"] + " " + r["punch"]) for r in v} for k, v in have.items()}
     end = time.time() + MINUTES * 60
     os.makedirs("content", exist_ok=True)
+    import facts
+
+    def ok(row):
+        return bool(judge(llm, "fact", [{"text": row["hook"] + " " + row["text"]}]))
+
+    facts_done = False
     while time.time() < end:
         todo = [k for k in OUT if len(have[k]) < TARGET]
-        if not todo:
+        if not todo and facts_done:
             break
+        if not facts_done and (not todo or random.random() < 0.3):
+            facts_done = facts.make(llm, ok, lambda: time.time() >= end, limit=8)
+            continue
         kind = random.choice(todo)
         topic = random.choice(TOPICS)
         msg = PROMPTS[kind].format(n=20, topic=topic)
@@ -128,13 +137,6 @@ def main():
                 f.write(json.dumps(row) + "\n")
         added = f"{len(kept)} of {len(fresh)}"
         print(f"{kind} {topic}: +{added} ({', '.join(f'{k} {len(v)}' for k, v in have.items())})", flush=True)
-    if time.time() < end:
-        import facts
-        def ok(row):
-            return bool(judge(llm, "fact", [{"text": row["hook"] + " " + row["text"]}]))
-        facts_done = facts.make(llm, ok, lambda: time.time() >= end)
-    else:
-        facts_done = False
     done = all(len(have[k]) >= TARGET for k in OUT) and facts_done
     print("DONE" if done else "MORE")
     with open(os.environ.get("GITHUB_OUTPUT", "/dev/null"), "a") as o:

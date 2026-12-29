@@ -26,6 +26,9 @@ PROMPT = (
 )
 
 
+_ROWS = None
+
+
 def nums(t):
     return set(re.findall(r"\d[\d,.]*", t.replace(",", "")))
 
@@ -56,12 +59,14 @@ def candidates():
     return rows
 
 
-def make(llm, clean_judge, done):
+def make(llm, clean_judge, done, limit=10**9):
     """Returns True once the list is full or every candidate has been tried (tried facts are kept in tried.txt)."""
     tried_path = "content/facts-tried.txt"
     tried = set(open(tried_path).read().splitlines()) if os.path.exists(tried_path) else set()
     have = {json.loads(l)["fact"] for l in open(OUT)} if os.path.exists(OUT) else set()
-    rows = candidates()
+    global _ROWS
+    rows = _ROWS = _ROWS or candidates()
+    tries = 0
     with open(OUT, "a") as f, open(tried_path, "a") as tf:
         for r in rows:
             if len(have) >= TARGET:
@@ -70,6 +75,9 @@ def make(llm, clean_judge, done):
                 return False
             if r["fact"] in have or r["fact"] in tried:
                 continue
+            tries += 1
+            if tries > limit:
+                return False
             have.add(r["fact"])
             tried.add(r["fact"])
             tf.write(r["fact"] + "\n")
