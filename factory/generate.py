@@ -10,6 +10,15 @@ MINUTES = float(os.environ.get("MINUTES", "300"))
 MODEL = os.environ.get("MODEL_PATH", "model.gguf")
 OUT = {"dark": "content/dark.jsonl", "meme": "content/memes.jsonl"}
 
+EXAMPLES = json.load(open(os.path.join(os.path.dirname(__file__), "examples.json")))
+
+
+def shots(kind, k=12):
+    """Few-shot: a random handful of our own hand-written lines show the model the bar."""
+    rows = random.sample(EXAMPLES[kind], min(k, len(EXAMPLES[kind])))
+    return "\n".join(f"{a} || {b}" for a, b in rows)
+
+
 TOPICS = [
     "waking up early to train", "leg day", "skipping the gym", "excuses", "consistency", "training alone",
     "slow progress", "a plateau", "rest days", "eating clean at a wedding", "sleep", "cardio",
@@ -24,9 +33,10 @@ TOPICS = [
 # self-reference "you" (Meyers-Levy 1996), contrast and pattern interrupt, concrete numbers, one plan for today
 # (Gollwitzer 2006), and lines people send to a friend (Mosseri: sends are Instagram's strongest reach signal).
 STYLE = (
-    " Write like the best Instagram fitness pages: the first 3 words must stop the scroll. Use one of these hooks: "
+    " Write like the best Instagram fitness pages: the first few words must grab attention. Use one of these hooks: "
     "a hard contrast (X vs Y), a blunt truth people avoid, a surprising number, a question that opens a gap, or 'you' talking "
-    "straight to the reader. Make each line something a person would send to a gym friend. No two lines may start the same way."
+    "straight to the reader. Make each line something a person would send to a gym friend. No two lines may start the same way. "
+    "Never write the words 'stop scrolling'. Match the quality and tone of these examples, but never copy them:\n{shots}"
 )
 
 PROMPTS = {
@@ -46,7 +56,7 @@ PROMPTS = {
     ),
 }
 
-BAD = re.compile(r"\b(fat|obese|ugly|skinny|stupid|idiot|kill|die|dead|death|blood|hell|damn|god|sex|sexy|drunk|beer|alcohol|weed|drugs?|steroids?|suicide|hate|cure|disease)\b", re.I)
+BAD = re.compile(r"\b(stop scrolling|fat|obese|ugly|skinny|stupid|idiot|kill|die|dead|death|blood|hell|damn|god|sex|sexy|drunk|beer|alcohol|weed|drugs?|steroids?|suicide|hate|cure|disease)\b", re.I)
 
 
 def norm(t):
@@ -73,11 +83,12 @@ def clean(raw, kind):
 
 JUDGE = (
     "You are a strict editor for a top Instagram fitness page. Score each {what} below from 1 to 10. "
-    "10 means a person would stop scrolling, feel it, and send it to a friend. Give low scores to anything generic, "
-    "cliched, confusing, unfunny, grammatically wrong, preachy, or that could hurt or shame anyone. "
+    "Most items are average and must score 5 to 7. Give 9 or 10 to at most 2 items, and only if they are as sharp as the best "
+    "lines on top fitness pages: specific, surprising, true to gym life, and worth sending to a friend. Score 3 or less for "
+    "anything generic, cliched, a plain 'X vs Y' with no twist, confusing, unfunny, grammatically wrong, preachy, or that could hurt or shame anyone. "
     "Reply only with one line per item: number: score.\n\n{items}"
 )
-KEEP = int(os.environ.get("KEEP_SCORE", "8"))
+KEEP = int(os.environ.get("KEEP_SCORE", "9"))
 
 
 def judge(llm, kind, rows):
@@ -105,6 +116,8 @@ def main():
     llm = Llama(model_path=MODEL, n_ctx=2048, n_threads=os.cpu_count(), verbose=False)
     have = {k: load(p) for k, p in OUT.items()}
     seen = {k: {norm(r.get("text") or r["setup"] + " " + r["punch"]) for r in v} for k, v in have.items()}
+    for k in seen:  # never keep a copy of one of our own examples
+        seen[k] |= {norm(x if k == "dark" else x + " " + y) for x, y in EXAMPLES[k]}
     end = time.time() + MINUTES * 60
     os.makedirs("content", exist_ok=True)
     import facts
@@ -122,7 +135,7 @@ def main():
             continue
         kind = random.choice(todo)
         topic = random.choice(TOPICS)
-        msg = PROMPTS[kind].format(n=20, topic=topic)
+        msg = PROMPTS[kind].format(n=15, topic=topic, shots=shots(kind))
         r = llm.create_chat_completion(messages=[{"role": "user", "content": msg}], temperature=0.9, top_p=0.95, max_tokens=700)
         fresh = []
         for raw in r["choices"][0]["message"]["content"].splitlines():

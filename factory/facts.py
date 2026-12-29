@@ -83,12 +83,19 @@ def make(llm, clean_judge, done, limit=10**9):
             tf.write(r["fact"] + "\n")
             tf.flush()
             out = llm.create_chat_completion(messages=[{"role": "user", "content": PROMPT.format(fact=r["fact"])}], temperature=0.4, max_tokens=120)
-            text = out["choices"][0]["message"]["content"].strip().splitlines()[0] if out["choices"][0]["message"]["content"].strip() else ""
+            text = " ".join(out["choices"][0]["message"]["content"].split())
+            text = re.sub(r"^(hook|post)\s*:\s*", "", text, flags=re.I).replace("Fact:", "").strip()
             if "||" not in text:
                 continue
             hook, body = [p.strip().strip('"') for p in text.split("||", 1)]
             # Truth check: no number may appear that the original fact does not have.
-            if not nums(hook + " " + body) <= nums(r["fact"]) or not (2 <= len(hook.split()) <= 10) or len(body.split()) > 30:
+            reason = None
+            if not nums(hook + " " + body) <= nums(r["fact"]):
+                reason = "a number not in the fact"
+            elif not (2 <= len(hook.split()) <= 12) or len(body.split()) > 35:
+                reason = "too long"
+            if reason:
+                print(f"fact skipped ({reason}): {text[:120]}", flush=True)
                 continue
             row = {"hook": hook, "text": body, "fact": r["fact"], "article": r["article"], "rank": r["rank"],
                    "source": "Wikipedia (CC BY-SA)"}

@@ -37,7 +37,7 @@ jobs:
           git add content/
           git diff --cached --quiet || { git commit -m "Content factory: more lines" && git pull --rebase && git push; }
       - name: Start again if not full
-        if: steps.gen.outputs.done == 'no'
+        if: steps.gen.outputs.done == 'no' && (github.event.inputs.minutes || '300') >= 60
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run generate.yml -R "${{ github.repository }}" -f minutes=300
