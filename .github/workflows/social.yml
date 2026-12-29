@@ -23,6 +23,12 @@ on:
       mode:
         description: 'check (the Page key, nothing posts), preview (draw only), post or engage'
         default: preview
+      format:
+        description: 'optional, for a one-off test post: motivate, meme or fact'
+        default: ''
+      post_id:
+        description: 'optional, with format: the exact post to test'
+        default: ''
       slot:
         description: 'optional: post for this slot now (early, quiz, tea, wod, meme, late...); a slot never posts twice a day'
         default: ''
@@ -36,7 +42,9 @@ permissions:
 
 env:
   APP_REPO: DnyaneshKawade/TrackMeFit
-  SLOT: ${{ github.event.inputs.slot }}
+  SLOT: ${{ github.event.inputs.slot || (github.event.inputs.format && 'late') || '' }}
+  FORMAT: ${{ github.event.inputs.format }}
+  POST_ID: ${{ github.event.inputs.post_id }}
 
 jobs:
   run:
