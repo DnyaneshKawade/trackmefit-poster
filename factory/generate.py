@@ -8,7 +8,7 @@ from llama_cpp import Llama
 TARGET = int(os.environ.get("TARGET", "3000"))
 MINUTES = float(os.environ.get("MINUTES", "300"))
 MODEL = os.environ.get("MODEL_PATH", "model.gguf")
-OUT = {"dark": "content/dark.jsonl", "meme": "content/memes.jsonl", "rule": "content/rules.jsonl"}
+OUT = {"dark": "content/dark.jsonl", "meme": "content/memes.jsonl"}
 
 TOPICS = [
     "waking up early to train", "leg day", "skipping the gym", "excuses", "consistency", "training alone",
@@ -33,11 +33,6 @@ PROMPTS = {
         "Never mock anyone's body, weight, looks, gender or religion. No swearing, no alcohol or drugs, no famous names, "
         "no hashtags or emojis. One meme per row, no numbering."
     ),
-    "rule": (
-        "Write {n} short, original gym etiquette rules about {topic}: how to behave well in a gym and respect others. "
-        "Rules: each 5 to 12 words, simple English, friendly but firm, speak to 'you'. Only behaviour and manners, "
-        "never exercise technique, health or diet advice. Never mock anyone. No hashtags or emojis. One rule per row, no numbering."
-    ),
 }
 
 BAD = re.compile(r"\b(fat|obese|ugly|skinny|stupid|idiot|kill|die|dead|death|blood|hell|damn|god|sex|sexy|drunk|beer|alcohol|weed|drugs?|steroids?|suicide|hate|cure|disease)\b", re.I)
@@ -51,7 +46,7 @@ def clean(raw, kind):
     t = re.sub(r"^\s*(\d+[.)]|[-*•])\s*", "", raw).strip().strip('"“”')
     if not t or BAD.search(t) or "#" in t or re.search(r"[^\x20-\x7E’]", t):
         return None
-    if kind in ("dark", "rule"):
+    if kind == "dark":
         n = len(t.split())
         return {"text": t} if 4 <= n <= 12 else None
     if "||" not in t:
