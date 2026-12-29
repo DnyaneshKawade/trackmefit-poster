@@ -1,0 +1,43 @@
+# Content factory (T-312): a free open model writes dark lines and gym memes once.
+# It runs about 5 hours, saves what it made, then starts itself again until both lists are full.
+name: Make content
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: Minutes to run the model
+        default: '300'
+permissions:
+  contents: write
+  actions: write
+concurrency: factory
+jobs:
+  make:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the model runner
+        run: pip install --quiet llama-cpp-python --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+      - name: Download the open model (Qwen2.5 7B Instruct, Apache 2.0)
+        run: curl -sL -o model.gguf https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF/resolve/main/Qwen2.5-7B-Instruct-Q4_K_M.gguf
+      - name: Write lines
+        id: gen
+        env:
+          MINUTES: ${{ github.event.inputs.minutes || '300' }}
+        run: python factory/generate.py
+      - name: Save what was made
+        if: always()
+        run: |
+          git config user.name "trackmefit-poster"
+          git config user.email "actions@users.noreply.github.com"
+          git add content/
+          git diff --cached --quiet || git commit -m "Content factory: more lines" && git push
+      - name: Start again if not full
+        if: steps.gen.outputs.done == 'no'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run generate.yml -R "${{ github.repository }}" -f minutes=300

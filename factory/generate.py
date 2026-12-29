@@ -1,0 +1,107 @@
+"""Content factory (T-312, DK 29 Dec 2026): a free open model (Qwen2.5 7B Instruct, Apache 2.0)
+writes dark gym motivation lines and gym memes once, in batches, on GitHub's runners.
+Lines are filtered and de-duplicated, then saved to content/*.jsonl. Posting never calls the model.
+"""
+import json, os, random, re, sys, time
+from llama_cpp import Llama
+
+TARGET = int(os.environ.get("TARGET", "3000"))
+MINUTES = float(os.environ.get("MINUTES", "300"))
+MODEL = os.environ.get("MODEL_PATH", "model.gguf")
+OUT = {"dark": "content/dark.jsonl", "meme": "content/memes.jsonl", "rule": "content/rules.jsonl"}
+
+TOPICS = [
+    "waking up early to train", "leg day", "skipping the gym", "excuses", "consistency", "training alone",
+    "slow progress", "a plateau", "rest days", "eating clean at a wedding", "sleep", "cardio",
+    "the first set", "the last rep", "missing a week", "starting again", "a busy work day", "being tired",
+    "comparing yourself to others", "small habits", "discipline vs motivation", "Monday promises",
+    "the mirror", "sore muscles", "the gym crowd", "home workouts", "protein", "staying patient",
+    "late night snacks", "phone scrolling", "a long commute", "Indian family food", "festival sweets",
+    "chai and biscuits", "the treadmill", "stairs", "deadlifts", "squats", "push-ups", "pull-ups",
+]
+
+PROMPTS = {
+    "dark": (
+        "Write {n} short, original gym motivation lines in a dark, blunt, serious style, about {topic}. "
+        "Rules: each line 4 to 12 words, simple English, speak to 'you', about effort, habits and excuses. "
+        "Never mock anyone's body, weight or looks. No swearing, no violence, no death, no religion, no famous names, "
+        "no quotes from others, no medical claims, no hashtags or emojis. One line per row, no numbering."
+    ),
+    "meme": (
+        "Write {n} short, original, clean gym memes about {topic}, relatable and funny for Indian gym-goers. "
+        "Format each as: setup || punchline. Setup up to 10 words, punchline up to 12 words. Simple English. "
+        "Never mock anyone's body, weight, looks, gender or religion. No swearing, no alcohol or drugs, no famous names, "
+        "no hashtags or emojis. One meme per row, no numbering."
+    ),
+    "rule": (
+        "Write {n} short, original gym etiquette rules about {topic}: how to behave well in a gym and respect others. "
+        "Rules: each 5 to 12 words, simple English, friendly but firm, speak to 'you'. Only behaviour and manners, "
+        "never exercise technique, health or diet advice. Never mock anyone. No hashtags or emojis. One rule per row, no numbering."
+    ),
+}
+
+BAD = re.compile(r"\b(fat|obese|ugly|skinny|stupid|idiot|kill|die|dead|death|blood|hell|damn|god|sex|sexy|drunk|beer|alcohol|weed|drugs?|steroids?|suicide|hate|cure|disease)\b", re.I)
+
+
+def norm(t):
+    return re.sub(r"[^a-z ]", "", t.lower()).strip()
+
+
+def clean(raw, kind):
+    t = re.sub(r"^\s*(\d+[.)]|[-*•])\s*", "", raw).strip().strip('"“”')
+    if not t or BAD.search(t) or "#" in t or re.search(r"[^\x20-\x7E’]", t):
+        return None
+    if kind in ("dark", "rule"):
+        n = len(t.split())
+        return {"text": t} if 4 <= n <= 12 else None
+    if "||" not in t:
+        return None
+    setup, punch = [p.strip() for p in t.split("||", 1)]
+    if not (2 <= len(setup.split()) <= 10 and 2 <= len(punch.split()) <= 12):
+        return None
+    return {"setup": setup, "punch": punch}
+
+
+def load(path):
+    if not os.path.exists(path):
+        return []
+    return [json.loads(l) for l in open(path) if l.strip()]
+
+
+def main():
+    llm = Llama(model_path=MODEL, n_ctx=2048, n_threads=os.cpu_count(), verbose=False)
+    have = {k: load(p) for k, p in OUT.items()}
+    seen = {k: {norm(r.get("text") or r["setup"] + " " + r["punch"]) for r in v} for k, v in have.items()}
+    end = time.time() + MINUTES * 60
+    os.makedirs("content", exist_ok=True)
+    while time.time() < end:
+        todo = [k for k in OUT if len(have[k]) < TARGET]
+        if not todo:
+            break
+        kind = random.choice(todo)
+        topic = random.choice(TOPICS)
+        msg = PROMPTS[kind].format(n=20, topic=topic)
+        r = llm.create_chat_completion(messages=[{"role": "user", "content": msg}], temperature=0.9, top_p=0.95, max_tokens=700)
+        added = 0
+        with open(OUT[kind], "a") as f:
+            for raw in r["choices"][0]["message"]["content"].splitlines():
+                row = clean(raw, kind)
+                if not row:
+                    continue
+                key = norm(row.get("text") or row["setup"] + " " + row["punch"])
+                if key in seen[kind]:
+                    continue
+                seen[kind].add(key)
+                row["topic"] = topic
+                have[kind].append(row)
+                f.write(json.dumps(row) + "\n")
+                added += 1
+        print(f"{kind} {topic}: +{added} ({', '.join(f'{k} {len(v)}' for k, v in have.items())})", flush=True)
+    done = all(len(have[k]) >= TARGET for k in OUT)
+    print("DONE" if done else "MORE")
+    with open(os.environ.get("GITHUB_OUTPUT", "/dev/null"), "a") as o:
+        o.write(f"done={'yes' if done else 'no'}\n")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
