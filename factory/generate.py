@@ -66,6 +66,26 @@ def clean(raw, kind):
     return {"setup": setup, "punch": punch}
 
 
+JUDGE = (
+    "You are a strict editor for a top Instagram fitness page. Score each {what} below from 1 to 10. "
+    "10 means a person would stop scrolling, feel it, and send it to a friend. Give low scores to anything generic, "
+    "cliched, confusing, unfunny, grammatically wrong, preachy, or that could hurt or shame anyone. "
+    "Reply only with one line per item: number: score.\n\n{items}"
+)
+KEEP = int(os.environ.get("KEEP_SCORE", "8"))
+
+
+def judge(llm, kind, rows):
+    """Second pass: the model scores its own lines as a strict editor; only high scores are kept."""
+    what = "gym meme (setup || punchline)" if kind == "meme" else "gym motivation line"
+    items = "\n".join(f"{i + 1}: " + (r.get("text") or r["setup"] + " || " + r["punch"]) for i, r in enumerate(rows))
+    out = llm.create_chat_completion(messages=[{"role": "user", "content": JUDGE.format(what=what, items=items)}], temperature=0, max_tokens=300)
+    scores = {}
+    for m in re.finditer(r"(\d+)\s*[:.)-]\s*(\d+)", out["choices"][0]["message"]["content"]):
+        scores[int(m.group(1)) - 1] = int(m.group(2))
+    return [dict(r, score=scores[i]) for i, r in enumerate(rows) if scores.get(i, 0) >= KEEP]
+
+
 def load(path):
     if not os.path.exists(path):
         return []
@@ -86,20 +106,23 @@ def main():
         topic = random.choice(TOPICS)
         msg = PROMPTS[kind].format(n=20, topic=topic)
         r = llm.create_chat_completion(messages=[{"role": "user", "content": msg}], temperature=0.9, top_p=0.95, max_tokens=700)
-        added = 0
+        fresh = []
+        for raw in r["choices"][0]["message"]["content"].splitlines():
+            row = clean(raw, kind)
+            if not row:
+                continue
+            key = norm(row.get("text") or row["setup"] + " " + row["punch"])
+            if key in seen[kind]:
+                continue
+            seen[kind].add(key)
+            row["topic"] = topic
+            fresh.append(row)
+        kept = judge(llm, kind, fresh) if fresh else []
         with open(OUT[kind], "a") as f:
-            for raw in r["choices"][0]["message"]["content"].splitlines():
-                row = clean(raw, kind)
-                if not row:
-                    continue
-                key = norm(row.get("text") or row["setup"] + " " + row["punch"])
-                if key in seen[kind]:
-                    continue
-                seen[kind].add(key)
-                row["topic"] = topic
+            for row in kept:
                 have[kind].append(row)
                 f.write(json.dumps(row) + "\n")
-                added += 1
+        added = f"{len(kept)} of {len(fresh)}"
         print(f"{kind} {topic}: +{added} ({', '.join(f'{k} {len(v)}' for k, v in have.items())})", flush=True)
     done = all(len(have[k]) >= TARGET for k in OUT)
     print("DONE" if done else "MORE")
