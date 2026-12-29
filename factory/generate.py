@@ -34,7 +34,9 @@ PROMPTS = {
         "Write {n} short, original gym motivation lines in a dark, blunt, serious style, about {topic}. "
         "Rules: each line 4 to 12 words, simple English, speak to 'you', about effort, habits and excuses. "
         "Never mock anyone's body, weight or looks. No swearing, no violence, no death, no religion, no famous names, "
-        "no quotes from others, no medical claims, no hashtags or emojis. One line per row, no numbering." + STYLE
+        "no quotes from others, no medical claims, no hashtags or emojis. "
+        "Format each row as: line || one small, concrete action the reader can do today (up to 10 words, safe for anyone). "
+        "One row per line, no numbering." + STYLE
     ),
     "meme": (
         "Write {n} short, original, clean gym memes about {topic}, relatable and funny for Indian gym-goers. "
@@ -56,8 +58,11 @@ def clean(raw, kind):
     if not t or BAD.search(t) or "#" in t or re.search(r"[^\x20-\x7E’]", t):
         return None
     if kind == "dark":
-        n = len(t.split())
-        return {"text": t} if 4 <= n <= 12 else None
+        if "||" not in t:
+            return None
+        line, step = [p.strip() for p in t.split("||", 1)]
+        ok = 4 <= len(line.split()) <= 12 and 2 <= len(step.split()) <= 10
+        return {"text": line, "step": step} if ok else None
     if "||" not in t:
         return None
     setup, punch = [p.strip() for p in t.split("||", 1)]
@@ -78,7 +83,7 @@ KEEP = int(os.environ.get("KEEP_SCORE", "8"))
 def judge(llm, kind, rows):
     """Second pass: the model scores its own lines as a strict editor; only high scores are kept."""
     what = {"meme": "gym meme (setup || punchline)", "fact": "surprising sports or fitness fact post"}.get(kind, "gym motivation line")
-    items = "\n".join(f"{i + 1}: " + (r.get("text") or r["setup"] + " || " + r["punch"]) for i, r in enumerate(rows))
+    items = "\n".join(f"{i + 1}: " + (r["setup"] + " || " + r["punch"] if "setup" in r else r["text"] + (" || today: " + r["step"] if r.get("step") else "")) for i, r in enumerate(rows))
     out = llm.create_chat_completion(messages=[{"role": "user", "content": JUDGE.format(what=what, items=items)}], temperature=0, max_tokens=300)
     scores = {}
     for m in re.finditer(r"(\d+)\s*[:.)-]\s*(\d+)", out["choices"][0]["message"]["content"]):
