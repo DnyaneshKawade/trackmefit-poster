@@ -1,0 +1,91 @@
+"""Sports and fitness facts from Wikipedia's "Did you know" archive (T-312, DK 29 Dec 2026).
+Data: huggingface.co/datasets/derenrich/enwiki-did-you-know (CC BY 3.0; text from Wikipedia, CC BY-SA).
+The facts were written and source-checked by Wikipedia editors. The model only shortens them into a hook;
+every number in its version must appear in the original, or the fact is dropped. Ranked by real page views.
+"""
+import glob, json, os, re, subprocess
+
+SRC = "https://huggingface.co/datasets/derenrich/enwiki-did-you-know/resolve/main/dyk_{y}.parquet"
+OUT = "content/facts.jsonl"
+TARGET = int(os.environ.get("FACTS", "1200"))
+
+# Fitness words weigh more than plain sport words; pro wrestling shows are entertainment, so they weigh less.
+WEIGHTS = {
+    r"bodybuild\w*|weightlift\w*|powerlift\w*|strongman|push-ups?|squats?|muscles?|gym\w*|fitness|workouts?|marathons?|ultramarathon": 3,
+    r"olympics?|olympian|athletes?|athletics|sprinters?|runners?|swimm\w*|cyclists?|boxers?|kabaddi|cricketers?|hockey|footballers?|world record": 2,
+    r"wrestl\w*": 0.5,
+}
+INDIA = re.compile(r"\b(india|indian|kabaddi|cricket|mumbai|delhi|punjab|kerala|bengal)\b", re.I)
+BAD = re.compile(r"\b(drugs?|doping|dope|alcohol\w*|died|dies|death|dead|killed|murder\w*|suicide|war|nazi\w*|sex\w*|rape|prison|jail|arrest\w*|abuse\w*|racis\w*|steroids?|shot|injur\w*|crash\w*|disease|cancer|religio\w*|covid\w*|nuclear|military|armed forces|erotic\w*|gay|lesbian|transgender)\b", re.I)
+
+PROMPT = (
+    "Turn this checked fact into one short Instagram post for a fitness page. "
+    "Give a hook of up to 10 words that opens a curiosity gap (a question or a surprising claim), then || , "
+    "then the fact in up to 25 simple words. Keep every name, number and year exactly as in the fact. "
+    "Add nothing that is not in the fact. Do not say 'today'. No hashtags or emojis.\n\nFact: {fact}"
+)
+
+
+def nums(t):
+    return set(re.findall(r"\d[\d,.]*", t.replace(",", "")))
+
+
+def candidates():
+    import pyarrow.parquet as pq
+    os.makedirs("dyk", exist_ok=True)
+    for y in range(2004, 2025):
+        p = f"dyk/dyk_{y}.parquet"
+        if not os.path.exists(p):
+            subprocess.run(["curl", "-sfL", "-m", "120", "-o", p, SRC.format(y=y)], check=False)
+    seen, rows = set(), []
+    for f in sorted(glob.glob("dyk/*.parquet")):
+        for r in pq.read_table(f, columns=["dyk_text", "subject_article", "day_of_views", "day_before_views"]).to_pylist():
+            t = re.sub(r"\s+", " ", (r["dyk_text"] or "")).strip()
+            if t in seen or BAD.search(t):
+                continue
+            w = sum(v for k, v in WEIGHTS.items() if re.search(rf"\b({k})\b", t, re.I))
+            if not w:
+                continue
+            seen.add(t)
+            # Lift: views on the day it was shown, minus the day before, so already-famous pages don't win by default.
+            lift = max((r["day_of_views"] or 0) - (r["day_before_views"] or 0), 0)
+            score = w * (1 + lift) ** 0.5 * (1.5 if INDIA.search(t) else 1)
+            fact = re.sub(r"^\.\.\.\s*that\s+", "", t).rstrip("?").strip()
+            rows.append({"fact": fact[0].upper() + fact[1:], "article": r["subject_article"], "rank": round(score, 1)})
+    rows.sort(key=lambda r: -r["rank"])
+    return rows
+
+
+def make(llm, clean_judge, done):
+    """Returns True once the list is full or every candidate has been tried (tried facts are kept in tried.txt)."""
+    tried_path = "content/facts-tried.txt"
+    tried = set(open(tried_path).read().splitlines()) if os.path.exists(tried_path) else set()
+    have = {json.loads(l)["fact"] for l in open(OUT)} if os.path.exists(OUT) else set()
+    rows = candidates()
+    with open(OUT, "a") as f, open(tried_path, "a") as tf:
+        for r in rows:
+            if len(have) >= TARGET:
+                return True
+            if done():
+                return False
+            if r["fact"] in have or r["fact"] in tried:
+                continue
+            have.add(r["fact"])
+            tried.add(r["fact"])
+            tf.write(r["fact"] + "\n")
+            tf.flush()
+            out = llm.create_chat_completion(messages=[{"role": "user", "content": PROMPT.format(fact=r["fact"])}], temperature=0.4, max_tokens=120)
+            text = out["choices"][0]["message"]["content"].strip().splitlines()[0] if out["choices"][0]["message"]["content"].strip() else ""
+            if "||" not in text:
+                continue
+            hook, body = [p.strip().strip('"') for p in text.split("||", 1)]
+            # Truth check: no number may appear that the original fact does not have.
+            if not nums(hook + " " + body) <= nums(r["fact"]) or not (2 <= len(hook.split()) <= 10) or len(body.split()) > 30:
+                continue
+            row = {"hook": hook, "text": body, "fact": r["fact"], "article": r["article"], "rank": r["rank"],
+                   "source": "Wikipedia (CC BY-SA)"}
+            if clean_judge(row):
+                f.write(json.dumps(row) + "\n")
+                f.flush()
+                print(f"fact +1 ({r['article']})", flush=True)
+    return True

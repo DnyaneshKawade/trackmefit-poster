@@ -21,14 +21,14 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install the model runner
-        run: pip install --quiet llama-cpp-python --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+        run: pip install --quiet pyarrow llama-cpp-python --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
       - name: Download the open model (Qwen2.5 7B Instruct, Apache 2.0)
         run: curl -sL -o model.gguf https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF/resolve/main/Qwen2.5-7B-Instruct-Q4_K_M.gguf
       - name: Write lines
         id: gen
         env:
           MINUTES: ${{ github.event.inputs.minutes || '300' }}
-        run: python factory/generate.py
+        run: PYTHONPATH=factory python factory/generate.py
       - name: Save what was made
         if: always()
         run: |

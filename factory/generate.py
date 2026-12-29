@@ -77,13 +77,17 @@ KEEP = int(os.environ.get("KEEP_SCORE", "8"))
 
 def judge(llm, kind, rows):
     """Second pass: the model scores its own lines as a strict editor; only high scores are kept."""
-    what = "gym meme (setup || punchline)" if kind == "meme" else "gym motivation line"
+    what = {"meme": "gym meme (setup || punchline)", "fact": "surprising sports or fitness fact post"}.get(kind, "gym motivation line")
     items = "\n".join(f"{i + 1}: " + (r.get("text") or r["setup"] + " || " + r["punch"]) for i, r in enumerate(rows))
     out = llm.create_chat_completion(messages=[{"role": "user", "content": JUDGE.format(what=what, items=items)}], temperature=0, max_tokens=300)
     scores = {}
     for m in re.finditer(r"(\d+)\s*[:.)-]\s*(\d+)", out["choices"][0]["message"]["content"]):
         scores[int(m.group(1)) - 1] = int(m.group(2))
     return [dict(r, score=scores[i]) for i, r in enumerate(rows) if scores.get(i, 0) >= KEEP]
+
+
+def facts_path():
+    return "content/facts.jsonl"
 
 
 def load(path):
@@ -124,7 +128,14 @@ def main():
                 f.write(json.dumps(row) + "\n")
         added = f"{len(kept)} of {len(fresh)}"
         print(f"{kind} {topic}: +{added} ({', '.join(f'{k} {len(v)}' for k, v in have.items())})", flush=True)
-    done = all(len(have[k]) >= TARGET for k in OUT)
+    if time.time() < end:
+        import facts
+        def ok(row):
+            return bool(judge(llm, "fact", [{"text": row["hook"] + " " + row["text"]}]))
+        facts_done = facts.make(llm, ok, lambda: time.time() >= end)
+    else:
+        facts_done = False
+    done = all(len(have[k]) >= TARGET for k in OUT) and facts_done
     print("DONE" if done else "MORE")
     with open(os.environ.get("GITHUB_OUTPUT", "/dev/null"), "a") as o:
         o.write(f"done={'yes' if done else 'no'}\n")
