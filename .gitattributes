@@ -1,0 +1,2 @@
+content/*.jsonl merge=union
+content/*.txt merge=union
