@@ -123,7 +123,9 @@ jobs:
         if: steps.plan.outputs.mode == 'post' && steps.due.outputs.due == 'yes'
         run: npx vite-node social/run.ts post
       - name: Read numbers and answer comments
-        if: (steps.plan.outputs.mode == 'post' && steps.due.outputs.due == 'yes') || steps.plan.outputs.mode == 'engage'
+      # Temporarily paused to reduce Meta API load during 4/2207051 throttling
+     # if: (steps.plan.outputs.mode == 'post' && steps.due.outputs.due == 'yes') || steps.plan.outputs.mode == 'engage'
+        if: false
         run: npx vite-node social/run.ts engage
       - name: Draw only (preview)
         if: steps.plan.outputs.mode == 'preview'
