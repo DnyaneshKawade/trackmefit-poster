@@ -17,7 +17,7 @@ on:
     # first run in a slot's window posts; the rest see it is done and stop
     # (slot rules: SLOTS and slotNow in social/plan.ts).
     - cron: '7,37 1-18 * * *' # 6:37 AM to 12:07 AM India time; 8 slots a day
-    - cron: '23 4,8,14,16 * * *' # about an hour after each post: answer early comments
+   # - cron: '23 4,8,14,16 * * *' # about an hour after each post: answer early comments
   workflow_dispatch:
     inputs:
       mode:
@@ -123,7 +123,9 @@ jobs:
         if: steps.plan.outputs.mode == 'post' && steps.due.outputs.due == 'yes'
         run: npx vite-node social/run.ts post
       - name: Read numbers and answer comments
-        if: (steps.plan.outputs.mode == 'post' && steps.due.outputs.due == 'yes') || steps.plan.outputs.mode == 'engage'
+      # Temporarily paused to reduce Meta API load during 4/2207051 throttling
+     # if: (steps.plan.outputs.mode == 'post' && steps.due.outputs.due == 'yes') || steps.plan.outputs.mode == 'engage'
+        if: false
         run: npx vite-node social/run.ts engage
       - name: Draw only (preview)
         if: steps.plan.outputs.mode == 'preview'
