@@ -33,6 +33,33 @@ WORDS = {w: str(i) for i, w in enumerate("zero one two three four five six seven
 WORDS.update({"first": "1", "second": "2", "third": "3", "fourth": "4", "fifth": "5", "twice": "2", "once": "1"})
 
 
+QUIZ_OUT = "content/quizzes.jsonl"
+QUIZ = (
+    "Make one multiple-choice quiz question from this checked fact, for an Instagram fitness page. "
+    "Reply in exactly this format: question || right answer || wrong answer || wrong answer. "
+    "The question is up to 15 simple words. The right answer must be copied word for word from the fact (up to 5 words). "
+    "The wrong answers are believable, the same kind of thing, and must not appear in the fact. "
+    "No hashtags or emojis.\n\nFact: {fact}"
+)
+
+
+def quiz(llm, r):
+    """A quiz from a fact that passed: the right answer must be words from the fact, the wrong ones must not be."""
+    out = llm.create_chat_completion(messages=[{"role": "user", "content": QUIZ.format(fact=r["fact"])}], temperature=0.3, max_tokens=90)
+    parts = [p.strip().strip('"').rstrip(".") for p in " ".join(out["choices"][0]["message"]["content"].split()).split("||")]
+    if len(parts) != 4 or not all(parts):
+        return None
+    q, right, *wrong = parts
+    low = r["fact"].lower()
+    if right.lower() not in low or any(w.lower() in low for w in wrong) or len({right.lower(), *[w.lower() for w in wrong]}) < 3:
+        return None
+    if not (3 <= len(q.split()) <= 18) or any(len(o.split()) > 6 for o in [right, *wrong]):
+        return None
+    if not nums(q) <= nums(r["fact"]):
+        return None
+    return {"q": q if q.endswith("?") else q + "?", "right": right, "wrong": wrong, "fact": r["fact"], "article": r["article"]}
+
+
 def nums(t):
     """Numbers in a text, with number words (six, second) read as digits, and 2nd read as 2."""
     t = re.sub(r"\b(" + "|".join(WORDS) + r")\b", lambda m: WORDS[m.group(1).lower()], t.replace(",", ""), flags=re.I)
@@ -114,4 +141,9 @@ def make(llm, clean_judge, done, limit=10**9):
                 f.write(json.dumps(row) + "\n")
                 f.flush()
                 print(f"fact +1 ({r['article']})", flush=True)
+                z = quiz(llm, r)
+                if z:
+                    with open(QUIZ_OUT, "a") as qf:
+                        qf.write(json.dumps(z) + "\n")
+                    print(f"quiz +1 ({r['article']})", flush=True)
     return True
