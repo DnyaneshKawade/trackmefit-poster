@@ -437,3 +437,61 @@
 {"setup": "You eat mom's cooking: strong.", "punch": "You eat dad's cooking: invincible.", "topic": "Indian family food", "score": 9}
 {"setup": "How many calories in a dosa?", "punch": "One too many.", "topic": "Indian family food", "score": 10}
 {"setup": "How many calories in a paratha?", "punch": "More than your workout.", "topic": "Indian family food", "score": 9}
+{"setup": "You: I\u2019m on a clean diet.", "punch": "Wedding snacks: a plate full.", "topic": "eating clean at a wedding", "score": 10}
+{"setup": "You: I\u2019m not eating carbs.", "punch": "Wedding carbs: a full plate.", "topic": "eating clean at a wedding", "score": 10}
+{"setup": "You: I\u2019m cutting down on sugar.", "punch": "Wedding sweets: a big spoon.", "topic": "eating clean at a wedding", "score": 9}
+{"setup": "Wedding or workout?", "punch": "I choose both, every time.", "topic": "eating clean at a wedding", "score": 9}
+{"setup": "Treadmill run.", "punch": "Me: I am the tortoise in this race.", "topic": "the treadmill", "score": 9}
+{"setup": "Leg day:", "punch": "Stairs: \"Hello again.", "topic": "the mirror", "score": 9}
+{"setup": "Got a new routine.", "punch": "Now: 20 sit-ups or 10 minutes on the phone.", "topic": "the mirror", "score": 10}
+{"setup": "How many push-ups did you do?", "punch": "Zero. I just did squats.", "topic": "push-ups", "score": 9}
+{"setup": "Push-ups vs Sit-ups.", "punch": "Sit-ups always win. I can't stand.", "topic": "push-ups", "score": 10}
+{"setup": "5:30 AM workout.", "punch": "Me: why did I set the alarm? To get up?", "topic": "staying patient", "score": 9}
+{"setup": "Squat rack.", "punch": "My quads: feeling appreciated.", "topic": "staying patient", "score": 10}
+{"setup": "Leg day vs my office chair.", "punch": "I prefer my chair.", "topic": "sore muscles", "score": 9}
+{"setup": "Why did I do that?", "punch": "Now my quads are talking.", "topic": "sore muscles", "score": 9}
+{"setup": "I drank water today.", "punch": "Now my bladder hurts.", "topic": "sore muscles", "score": 10}
+{"setup": "Lifted 100 kg today.", "punch": "Last time, it was 5 kg.", "topic": "waking up early to train", "score": 9}
+{"setup": "Gained 5 kg.", "punch": "Lost 5 pairs of jeans.", "topic": "waking up early to train", "score": 10}
+{"setup": "Summer body?", "punch": "I just want to fit in my old jeans.", "topic": "waking up early to train", "score": 9}
+{"setup": "Gym vs home.", "punch": "Home always wins the comfort score.", "topic": "comparing yourself to others", "score": 9}
+{"setup": "5 reps left.", "punch": "50 reps until I start again.", "topic": "comparing yourself to others", "score": 10}
+{"setup": "50 km to run.", "punch": "50 steps closer to my goal.", "topic": "a long commute", "score": 9}
+{"setup": "Late night movie.", "punch": "But I can't skip tomorrow.", "topic": "a long commute", "score": 9}
+{"setup": "Dad called for a chat.", "punch": "But I was at the peak.", "topic": "a long commute", "score": 10}
+{"setup": "I ate a meal prep.", "punch": "Now I need to do 100 squats to digest.", "topic": "discipline vs motivation", "score": 9}
+{"setup": "Gym vs Netflix.", "punch": "When willpower is on Netflix.", "topic": "discipline vs motivation", "score": 9}
+{"setup": "Rest day?", "punch": "More reps.", "topic": "sleep", "score": 9}
+{"setup": "Muscles hurt.", "punch": "I feel alive.", "topic": "sleep", "score": 10}
+{"setup": "Leg day today.", "punch": "Today: no legs.", "topic": "sleep", "score": 9}
+{"setup": "You eat like a king.", "punch": "Me: but I lift like a queen.", "topic": "home workouts", "score": 9}
+{"setup": "Planned 10 push-ups.", "punch": "Me: 2. The dog: 8.", "topic": "home workouts", "score": 10}
+{"setup": "Coach says 20 reps.", "punch": "Me: 19, plus one for luck.", "topic": "the first set", "score": 9}
+{"setup": "You did 3 sets.", "punch": "I did 2, plus a bonus set.", "topic": "the first set", "score": 9}
+{"setup": "Every gym has a bench.", "punch": "Mine doubles as a couch for naps.", "topic": "small habits", "score": 9}
+{"setup": "Came for cardio, left with a headache.", "punch": "But my heart is happy.", "topic": "small habits", "score": 9}
+{"setup": "You planned to run:", "punch": "Now I\u2019m doing burpees.", "topic": "phone scrolling", "score": 9}
+{"setup": "You promised cardio:", "punch": "Now I\u2019m doing kettlebell swings.", "topic": "phone scrolling", "score": 9}
+{"setup": "You started with a squat:", "punch": "Now I\u2019m on the floor.", "topic": "phone scrolling", "score": 10}
+{"setup": "Push-ups vs. curd rice.", "punch": "Push-ups: 10. Curd rice: 100.", "topic": "Indian family food", "score": 10}
+{"setup": "Trainer says \"no pain, no gain\":", "punch": "I say \"no, no, no. Gain only please.", "topic": "staying patient", "score": 10}
+{"setup": "Gym in the morning:", "punch": "Bed: still asleep.", "topic": "staying patient", "score": 9}
+{"setup": "How many pull-ups?", "punch": "Zero. How many push-ups? More than you.", "topic": "pull-ups", "score": 9}
+{"setup": "Why am I lifting weights?", "punch": "So I can lift real things, not just dumbbells.", "topic": "pull-ups", "score": 10}
+{"setup": "Why am I smiling?", "punch": "Because I finally did 10 pull-ups, not 10 push-ups.", "topic": "pull-ups", "score": 9}
+{"setup": "You: planning cheat meals.", "punch": "Me: already ate the whole cake.", "topic": "festival sweets", "score": 9}
+{"setup": "Fitness friend: come train.", "punch": "Me: already at home, eating cookies.", "topic": "festival sweets", "score": 10}
+{"setup": "10 minutes left.", "punch": "Biscuit break!", "topic": "chai and biscuits", "score": 9}
+{"setup": "Legs: I'm bigger than your ego.", "punch": "Ego: I disagree.", "topic": "leg day", "score": 9}
+{"setup": "I'm a lazy person.", "punch": "Legs: That's why you do leg day.", "topic": "leg day", "score": 10}
+{"setup": "Why lift weights?", "punch": "To avoid carrying water bottles.", "topic": "slow progress", "score": 9}
+{"setup": "You hit the snooze button.", "punch": "I hit the gym door.", "topic": "waking up early to train", "score": 9}
+{"setup": "Just hit a PB.", "punch": "And I\u2019m not even excited.", "topic": "waking up early to train", "score": 10}
+{"setup": "Rest day?", "punch": "I rest, I recover, I explode.", "topic": "waking up early to train", "score": 9}
+{"setup": "Plank: 1 minute left.", "punch": "My neck: feels like 10.", "topic": "being tired", "score": 9}
+{"setup": "You lift 10 kg.", "punch": "I lift my phone and it feels heavy.", "topic": "being tired", "score": 10}
+{"setup": "You eat healthy?", "punch": "I\u2019m eating my workout.", "topic": "comparing yourself to others", "score": 10}
+{"setup": "Resting muscles: Never seen them.", "punch": "Resting eyes: Always.", "topic": "rest days", "score": 9}
+{"setup": "Rest: A word not in my dictionary.", "punch": "Except for the one I use every Sunday.", "topic": "rest days", "score": 9}
+{"setup": "Rest: A concept I forgot.", "punch": "Every day is a battle.", "topic": "rest days", "score": 9}
+{"setup": "Rest: A luxury I don\u2019t afford.", "punch": "Every day is a quest.", "topic": "rest days", "score": 9}
