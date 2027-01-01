@@ -8,6 +8,9 @@ on:
       ref:
         description: 'app repo branch to run'
         default: main
+      study:
+        description: 'PubMed number of one study (empty: the AI picks)'
+        default: ''
   push:
     branches: [feat/T-328-studio-preview]
     paths: [.github/workflows/studio.yml]
@@ -42,6 +45,7 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          STUDY: ${{ inputs.study || (github.event_name == 'push' && '39377163') || '' }}
           OUT: out
         run: npx vite-node social/studio/study-run.ts lines
       - run: cp social/studio/voice_clone.py out/
