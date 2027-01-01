@@ -7,9 +7,9 @@ on:
 permissions:
   contents: read
 jobs:
-  speed:
+  chatterbox:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -21,23 +21,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: '3.11'
       - name: Install
-        run: pip install -q sherpa-onnx==1.13.8 soundfile numpy imageio-ffmpeg
-      - name: Download model
         run: |
-          mkdir model && cd model
-          for f in $(awk '{print $2}' ../SHA256SUMS); do
-            curl -fsSL --retry 3 -O "https://github.com/codegeasse1/hikari/releases/download/clone-model/$f"
-          done
-          sha256sum -c ../SHA256SUMS
+          pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q chatterbox-tts==0.1.7 soundfile imageio-ffmpeg "setuptools<81"
       - name: Make Hindi speech
         run: |
-          lscpu | grep -E 'Model name|^CPU\(s\)'
+          lscpu | grep 'Model name'
           "$(python -c 'import imageio_ffmpeg as i; print(i.get_ffmpeg_exe())')" -v error -y -i synthetic-ref.mp3 -ac 1 -ar 24000 ref.wav
-          python bench.py 4 2>&1 | grep -v 'Missing byte'
+          python cb.py
       - uses: actions/upload-artifact@v4
         with:
-          name: voice-${{ matrix.copy }}
-          path: voice-test/out_4.wav
+          name: chatterbox-${{ matrix.copy }}
+          path: voice-test/cb.wav
           retention-days: 3
