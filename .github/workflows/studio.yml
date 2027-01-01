@@ -98,6 +98,8 @@ jobs:
       - name: Speak
         env:
           ENERGY: ${{ inputs.energy }}
+          # Each line is read six times and the liveliest good one is kept (app task T-359).
+          TAKES: 6
         run: |
           # Each line names its own voice sample and settings.
           python clip/social/studio/voice_clone.py work/lines.json clip voice ${{ matrix.part }} 6 2>&1 | grep -v 'Missing byte'
