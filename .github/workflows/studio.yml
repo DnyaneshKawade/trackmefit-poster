@@ -11,19 +11,21 @@ on:
       study:
         description: 'PubMed number of one study (empty: the AI picks)'
         default: ''
-  push:
-    branches: [feat/T-328-studio-preview]
-    paths: [.github/workflows/studio.yml]
+      story:
+        description: 'ai: the AI writes. ours: our own checked story'
+        type: choice
+        options: [ai, ours]
+        default: ai
 
 permissions:
   contents: read
 
 concurrency:
-  group: studio-${{ github.sha }}
-  cancel-in-progress: true
+  group: studio
+  cancel-in-progress: false
 
 env:
-  APP_REF: ${{ inputs.ref || 'feat/T-335-study-reels' }}
+  APP_REF: ${{ inputs.ref }}
 
 jobs:
   story:
@@ -46,8 +48,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           STUDY: ${{ inputs.study }}
-          # A push makes our own checked story. By hand, the AI writes.
-          STORY: ${{ github.event_name == 'push' && 'ours' || '' }}
+          STORY: ${{ inputs.story }}
           OUT: out
         run: npx vite-node social/studio/study-run.ts lines
       - run: cp social/studio/voice_clone.py out/
