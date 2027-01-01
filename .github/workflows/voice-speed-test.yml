@@ -1,0 +1,43 @@
+# Temporary speed test for Hindi voice cloning. Never posts, uses no secrets.
+# The reference voice is synthetic (made with Kokoro), not a real person.
+name: Voice speed test (temporary)
+on:
+  push:
+    branches: [test/voice-speed]
+permissions:
+  contents: read
+jobs:
+  speed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: voice-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install
+        run: pip install -q sherpa-onnx==1.13.8 soundfile numpy imageio-ffmpeg
+      - name: Download model
+        run: |
+          mkdir model && cd model
+          for f in $(awk '{print $2}' ../SHA256SUMS); do
+            curl -fsSL --retry 3 -O "https://github.com/codegeasse1/hikari/releases/download/clone-model/$f"
+          done
+          sha256sum -c ../SHA256SUMS
+      - name: Make Hindi speech
+        run: |
+          lscpu | grep -E 'Model name|^CPU\(s\)'
+          "$(python -c 'import imageio_ffmpeg as i; print(i.get_ffmpeg_exe())')" -v error -y -i synthetic-ref.mp3 -ac 1 -ar 24000 ref.wav
+          python bench.py 4 2>&1 | grep -v 'Missing byte'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-${{ matrix.copy }}
+          path: voice-test/out_4.wav
+          retention-days: 3
