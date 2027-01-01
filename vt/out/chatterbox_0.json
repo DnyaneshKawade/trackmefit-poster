@@ -1,0 +1,1 @@
+{"engine": "chatterbox", "part": 0, "cpus": 4, "load_s": 41.7, "lines": [{"i": 0, "audio": 3.16, "gen": 45.79}, {"i": 5, "audio": 4.84, "gen": 45.93}, {"i": 10, "audio": 5.68, "gen": 52.36}], "peak_ram_mb": 7172}
