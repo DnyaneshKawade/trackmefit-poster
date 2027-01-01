@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  APP_REF: ${{ inputs.ref || 'feat/T-334-theme' }}
+  APP_REF: ${{ inputs.ref || 'feat/T-359-lively-voice' }}
   ONLY: ${{ inputs.shape || 'mistake' }}
 
 jobs:
@@ -77,6 +77,8 @@ jobs:
           pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
           pip install -q chatterbox-tts==0.1.7 soundfile "setuptools<81" demucs==4.0.1
       - name: Speak
+        # Six readings of each line; the liveliest is kept. All of them are saved, so that we can compare.
+        env: { TAKES: 6, RAW: 1 }
         run: |
           python clip/social/studio/voice_clone.py work/lines.json clip voice ${{ matrix.part }} 6 2>&1 | grep -v 'Missing byte'
           test -f voice/stats-${{ matrix.part }}.json
