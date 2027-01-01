@@ -1,0 +1,50 @@
+name: Film preview voice
+
+# Speaks the lines of one preview Reel. It never posts: no Instagram, Facebook or database key is used here.
+on:
+  push:
+    branches: [feat/film-preview]
+    paths: [film/lines.json, .github/workflows/film.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: film-preview
+  cancel-in-progress: true
+
+jobs:
+  voice:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        part: [0, 1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      # The voice sample stays in the private app repo. It is never put in an artifact here.
+      - uses: actions/checkout@v7
+        with:
+          repository: DnyaneshKawade/TrackMeFit
+          ref: 6d8fa73ac57852879bf61b2fcbb257750f25f34d
+          token: ${{ secrets.APP_REPO_TOKEN }}
+          persist-credentials: false
+          sparse-checkout: |
+            social/brand/voice
+            social/studio
+          path: clip
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - name: Install
+        run: |
+          pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q chatterbox-tts==0.1.7 soundfile "setuptools<81"
+      - name: Speak
+        env: { TAKES: 4 }
+        run: |
+          python clip/social/studio/voice_clone.py film/lines.json clip voice ${{ matrix.part }} 5 2>&1 | grep -v 'Missing byte'
+          test -f voice/stats-${{ matrix.part }}.json
+      - uses: actions/upload-artifact@v4
+        with: { name: 'voice-${{ matrix.part }}', path: voice/, retention-days: 3 }
