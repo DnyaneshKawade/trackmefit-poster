@@ -1,8 +1,10 @@
 import time,re,torch,numpy as np,soundfile as sf
 torch.set_num_threads(4)
+_l=torch.load
+torch.load=lambda *a,**k:_l(*a,**{**k,'map_location':'cpu'})
 from chatterbox.mtl_tts import ChatterboxMultilingualTTS
 t=time.time();m=ChatterboxMultilingualTTS.from_pretrained(device=torch.device("cpu"));print('load',round(time.time()-t,1),flush=True)
-src=open('bench.py',encoding='utf-8').read();L=eval(re.search(r'^L=(\[.*\])$',src,re.M).group(1))
+src=open('bench.py',encoding='utf-8').read();L=eval(re.search(r'^L=(\[.*\])$',src,re.M).group(1))[:4]
 out=[];T=0
 m.prepare_conditionals('ref.wav') if hasattr(m,'prepare_conditionals') else None
 for x in L:
