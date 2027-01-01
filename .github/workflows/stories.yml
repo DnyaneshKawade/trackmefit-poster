@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  APP_REF: ${{ inputs.ref || 'feat/T-351-tale-writer' }}
+  APP_REF: ${{ inputs.ref || 'feat/T-334-theme' }}
   ONLY: ${{ inputs.shape || 'mistake' }}
 
 jobs:
@@ -45,7 +45,6 @@ jobs:
       - name: Write the lines to speak
         env: { OUT: out }
         run: npx vite-node social/studio/tale-run.ts lines
-      - run: cp social/studio/voice_clone.py out/
       - uses: actions/upload-artifact@v4
         with: { name: story, path: out/, retention-days: 3 }
 
@@ -67,7 +66,9 @@ jobs:
           ref: ${{ env.APP_REF }}
           token: ${{ secrets.APP_REPO_TOKEN }}
           persist-credentials: false
-          sparse-checkout: social/brand/voice
+          sparse-checkout: |
+            social/brand/voice
+            social/studio
           path: clip
       - uses: actions/setup-python@v5
         with: { python-version: '3.11' }
@@ -76,10 +77,8 @@ jobs:
           pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
           pip install -q chatterbox-tts==0.1.7 soundfile "setuptools<81" demucs==4.0.1
       - name: Speak
-        env: { REMOVE_MUSIC: '1' }
         run: |
-          export ENERGY=$(cat work/energy.txt)
-          python work/voice_clone.py work/lines.json clip/social/brand/voice/sample.flac voice ${{ matrix.part }} 6 2>&1 | grep -v 'Missing byte'
+          python clip/social/studio/voice_clone.py work/lines.json clip voice ${{ matrix.part }} 6 2>&1 | grep -v 'Missing byte'
           test -f voice/stats-${{ matrix.part }}.json
       - uses: actions/upload-artifact@v4
         with: { name: 'voice-${{ matrix.part }}', path: voice/, retention-days: 3 }
