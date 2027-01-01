@@ -1,0 +1,60 @@
+name: Carousel preview
+
+# Lets the AI write carousels with the new post generator, and draws them (T-344). It never posts:
+# no job here has an Instagram, Facebook or database key.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'app repo branch to run'
+        default: main
+      only:
+        description: 'optional: some kinds only, such as guess,wow'
+        default: ''
+      day:
+        description: 'optional: the day to make, as 2027-01-31'
+        default: ''
+  push:
+    branches: [feat/T-344-carousel-preview]
+    paths: [.github/workflows/carousels.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: carousels
+  cancel-in-progress: true
+
+jobs:
+  write:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: DnyaneshKawade/TrackMeFit
+          ref: ${{ inputs.ref || 'feat/T-344-write-and-replace' }}
+          token: ${{ secrets.APP_REPO_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund > /dev/null
+      - run: npx playwright install chromium > /dev/null
+      - name: Write, check and draw
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          ONLY: ${{ inputs.only }}
+          DAY: ${{ inputs.day }}
+          OUT: out
+        run: npx vite-node social/studio/carousel-write-run.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: carousels
+          path: |
+            out/**/*.jpg
+            out/**/*.json
+          retention-days: 7
