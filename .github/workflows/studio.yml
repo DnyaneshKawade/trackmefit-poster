@@ -1,7 +1,7 @@
 name: Studio preview
 
-# Tries the new post generator with the real AI keys (T-328). It never posts:
-# this job has no Instagram, Facebook or database key.
+# Makes one study Reel with the new post generator (T-328, T-335). It never posts:
+# no job here has an Instagram, Facebook or database key.
 on:
   workflow_dispatch:
     inputs:
@@ -19,15 +19,18 @@ concurrency:
   group: studio
   cancel-in-progress: true
 
+env:
+  APP_REF: ${{ inputs.ref || 'feat/T-335-study-reels' }}
+
 jobs:
-  scripts:
+  story:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
           repository: DnyaneshKawade/TrackMeFit
-          ref: ${{ inputs.ref || 'feat/T-329-research-scripts' }}
+          ref: ${{ env.APP_REF }}
           token: ${{ secrets.APP_REPO_TOKEN }}
           persist-credentials: false
       - uses: actions/setup-node@v7
@@ -35,14 +38,74 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --no-audit --no-fund > /dev/null
-      - name: Research and write scripts
+      - name: Pick a study and write the story
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OUT: out
+        run: npx vite-node social/studio/study-run.ts lines
+      - run: cp social/studio/voice_clone.py out/
+      - uses: actions/upload-artifact@v4
+        with: { name: story, path: out/, retention-days: 3 }
+
+  voice:
+    needs: story
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      max-parallel: 6
+      matrix:
+        part: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: story, path: work }
+      # The sample clip already lives on this branch.
+      - uses: actions/checkout@v7
+        with: { ref: test/voice-clone-compare, path: clip, persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - name: Install
         run: |
-          [ -n "$GEMINI_API_KEY" ] && echo "Gemini key: yes" || echo "Gemini key: no"
-          [ -n "$GROQ_API_KEY" ] && echo "Groq key: yes" || echo "Groq key: no"
-          for t in "how often to train" "rest between sets" "sleep"; do
-            TOPIC="$t" npx vite-node social/studio/research-run.ts || echo "failed: $t"
-            sleep 5
-          done
+          pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q chatterbox-tts==0.1.7 soundfile "setuptools<81"
+      - name: Speak
+        run: |
+          python work/voice_clone.py work/lines.json clip/vt/clip.flac voice ${{ matrix.part }} 6 2>&1 | grep -v 'Missing byte'
+          test -f voice/stats-${{ matrix.part }}.json
+      - uses: actions/upload-artifact@v4
+        with: { name: 'voice-${{ matrix.part }}', path: voice/, retention-days: 3 }
+
+  reel:
+    needs: voice
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: DnyaneshKawade/TrackMeFit
+          ref: ${{ env.APP_REF }}
+          token: ${{ secrets.APP_REPO_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund > /dev/null
+      - name: Get the browser and ffmpeg
+        run: |
+          npx playwright install chromium > /dev/null
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null)
+      - uses: actions/download-artifact@v4
+        with: { name: story, path: out }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'voice-*', merge-multiple: true, path: out }
+      - name: Draw the Reel
+        env: { OUT: out }
+        run: npx vite-node social/studio/study-run.ts draw
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reel
+          path: |
+            out/reel.mp4
+            out/*.json
+          retention-days: 7
