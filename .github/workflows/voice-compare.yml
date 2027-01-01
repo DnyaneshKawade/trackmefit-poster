@@ -1,0 +1,60 @@
+# Temporary test: two voice cloning tools read the same Hindi script.
+# Posts nothing and uses no secrets. Safe to delete with its branch.
+name: Voice compare (temporary)
+on:
+  push:
+    branches: [test/voice-clone-compare]
+permissions:
+  contents: read
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {eng: pocket, part: 0, n: 1}
+          - {eng: chatterbox, part: 0, n: 5}
+          - {eng: chatterbox, part: 1, n: 5}
+          - {eng: chatterbox, part: 2, n: 5}
+          - {eng: chatterbox, part: 3, n: 5}
+          - {eng: chatterbox, part: 4, n: 5}
+    defaults: {run: {working-directory: vt}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - name: Install
+        run: |
+          if [ ${{ matrix.eng }} = pocket ]; then
+            pip install -q sherpa-onnx==1.13.8 soundfile numpy
+            mkdir model && cd model
+            for f in $(awk '{print $2}' ../SHA256SUMS); do curl -fsSL --retry 3 -O "https://github.com/codegeasse1/hikari/releases/download/clone-model/$f"; done
+            sha256sum -c ../SHA256SUMS
+          else
+            pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+            pip install -q chatterbox-tts==0.1.7 soundfile "setuptools<81"
+          fi
+      - name: Speak
+        run: |
+          lscpu | grep 'Model name'
+          python gen.py ${{ matrix.eng }} ${{ matrix.part }} ${{ matrix.n }} 2>&1 | grep -v 'Missing byte'
+          test -f out/${{ matrix.eng }}_${{ matrix.part }}.json
+          du -sm model ~/.cache/huggingface 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        with: {name: 'out-${{ matrix.eng }}-${{ matrix.part }}', path: vt/out/, retention-days: 1}
+  save:
+    needs: make
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {pattern: 'out-*', merge-multiple: true, path: vt/out}
+      - run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add vt/out && git commit -qm "[wip] Voice test results" && git push
