@@ -16,9 +16,16 @@ on:
         type: choice
         options: [ai, ours]
         default: ai
+      from_run:
+        description: 'use the story of this earlier run again (no AI calls)'
+        default: ''
+      energy:
+        description: 'feeling in the voice, 0.7 to 1.2 (empty: as the story was written)'
+        default: ''
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: studio
@@ -29,6 +36,7 @@ env:
 
 jobs:
   story:
+    if: inputs.from_run == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -51,12 +59,12 @@ jobs:
           STORY: ${{ inputs.story }}
           OUT: out
         run: npx vite-node social/studio/study-run.ts lines
-      - run: cp social/studio/voice_clone.py out/
       - uses: actions/upload-artifact@v4
         with: { name: story, path: out/, retention-days: 3 }
 
   voice:
     needs: story
+    if: ${{ !cancelled() && (needs.story.result == 'success' || inputs.from_run != '') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -65,7 +73,11 @@ jobs:
         part: [0, 1, 2, 3, 4, 5]
     steps:
       - uses: actions/download-artifact@v4
-        with: { name: story, path: work }
+        with:
+          name: story
+          path: work
+          run-id: ${{ inputs.from_run || github.run_id }}
+          github-token: ${{ github.token }}
       # The voice sample stays in the private app repo. It is never put in an artifact here.
       - uses: actions/checkout@v7
         with:
@@ -73,7 +85,9 @@ jobs:
           ref: ${{ env.APP_REF }}
           token: ${{ secrets.APP_REPO_TOKEN }}
           persist-credentials: false
-          sparse-checkout: social/brand/voice
+          sparse-checkout: |
+            social/brand/voice
+            social/studio
           path: clip
       - uses: actions/setup-python@v5
         with: { python-version: '3.11' }
@@ -82,15 +96,18 @@ jobs:
           pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
           pip install -q chatterbox-tts==0.1.7 soundfile "setuptools<81" demucs==4.0.1
       - name: Speak
+        env:
+          ENERGY: ${{ inputs.energy }}
         run: |
           # Each line names its own voice sample and settings.
-          python work/voice_clone.py work/lines.json clip voice ${{ matrix.part }} 6 2>&1 | grep -v 'Missing byte'
+          python clip/social/studio/voice_clone.py work/lines.json clip voice ${{ matrix.part }} 6 2>&1 | grep -v 'Missing byte'
           test -f voice/stats-${{ matrix.part }}.json
       - uses: actions/upload-artifact@v4
         with: { name: 'voice-${{ matrix.part }}', path: voice/, retention-days: 3 }
 
   reel:
     needs: voice
+    if: ${{ !cancelled() && needs.voice.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -110,7 +127,11 @@ jobs:
           npx playwright install chromium > /dev/null
           command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null)
       - uses: actions/download-artifact@v4
-        with: { name: story, path: out }
+        with:
+          name: story
+          path: out
+          run-id: ${{ inputs.from_run || github.run_id }}
+          github-token: ${{ github.token }}
       - uses: actions/download-artifact@v4
         with: { pattern: 'voice-*', merge-multiple: true, path: out }
       - name: Draw the Reel
