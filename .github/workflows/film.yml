@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  APP_REF: 87f6ada3541b2f665dfbdb40e55f803ba7ffe50e
+  APP_REF: 3beedd8878099c9251465b97acbda744053bc70d
 
 jobs:
   ask:
