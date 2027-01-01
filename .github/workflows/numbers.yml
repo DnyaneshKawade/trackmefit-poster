@@ -41,6 +41,19 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
         run: npx vite-node social/run.ts numbers
+      - name: Tell DK when a post never went out
+        # The app's run writes this file when yesterday has a gap (T-331). One open issue at a time.
+        if: hashFiles('missed-posts.txt') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create posts-missed -R "$GITHUB_REPOSITORY" --color d73a4a --force > /dev/null
+          open=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --label posts-missed --json number --jq '.[0].number')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" -R "$GITHUB_REPOSITORY" --body-file missed-posts.txt
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --label posts-missed --assignee "$GITHUB_REPOSITORY_OWNER" --title "An Instagram post is missing" --body-file missed-posts.txt
+          fi
       - name: Tell DK if it failed
         # A new issue emails the repo owner. One open issue at a time.
         if: failure() && github.event_name == 'schedule'
