@@ -83,9 +83,8 @@ jobs:
           pip install -q chatterbox-tts==0.1.7 soundfile "setuptools<81" demucs==4.0.1
       - name: Speak
         run: |
-          # The brand's voice settings: energy, sample clip, its length, and whether music must go.
-          set -a; . work/voice.env; set +a
-          python work/voice_clone.py work/lines.json "clip/$CLIP" voice ${{ matrix.part }} 6 2>&1 | grep -v 'Missing byte'
+          # Each line names its own voice sample and settings.
+          python work/voice_clone.py work/lines.json clip voice ${{ matrix.part }} 6 2>&1 | grep -v 'Missing byte'
           test -f voice/stats-${{ matrix.part }}.json
       - uses: actions/upload-artifact@v4
         with: { name: 'voice-${{ matrix.part }}', path: voice/, retention-days: 3 }
