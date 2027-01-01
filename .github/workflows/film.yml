@@ -1,34 +1,47 @@
-name: Film preview voice
+name: Film preview
 
-# Speaks the lines of one preview Reel. It never posts: no Instagram, Facebook or database key is used here.
+# Draws one study Reel in the film look (T-380) from a story the tool wrote in an earlier Studio preview run.
+# It never posts: no Instagram, Facebook or database key is used here.
 on:
   push:
     branches: [feat/film-preview]
-    paths: [film/lines.json, .github/workflows/film.yml]
+    paths: [film/request.json]
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: film-preview
   cancel-in-progress: true
 
+env:
+  APP_REF: 87f6ada3541b2f665dfbdb40e55f803ba7ffe50e
+
 jobs:
+  ask:
+    runs-on: ubuntu-24.04
+    outputs: { run: '${{ steps.r.outputs.run }}' }
+    steps:
+      - uses: actions/checkout@v7
+      - id: r
+        run: echo "run=$(jq -r .from_run film/request.json)" >> "$GITHUB_OUTPUT"
   voice:
+    needs: ask
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
-      fail-fast: false
-      max-parallel: 5
+      max-parallel: 6
       matrix:
-        part: [0, 1, 2, 3, 4]
+        part: [0, 1, 2, 3, 4, 5]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with: { name: story, path: work, run-id: '${{ needs.ask.outputs.run }}', github-token: '${{ github.token }}' }
       # The voice sample stays in the private app repo. It is never put in an artifact here.
       - uses: actions/checkout@v7
         with:
           repository: DnyaneshKawade/TrackMeFit
-          ref: 6d8fa73ac57852879bf61b2fcbb257750f25f34d
+          ref: ${{ env.APP_REF }}
           token: ${{ secrets.APP_REPO_TOKEN }}
           persist-credentials: false
           sparse-checkout: |
@@ -40,11 +53,44 @@ jobs:
       - name: Install
         run: |
           pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
-          pip install -q chatterbox-tts==0.1.7 soundfile "setuptools<81"
+          pip install -q chatterbox-tts==0.1.7 soundfile "setuptools<81" demucs==4.0.1
       - name: Speak
         env: { TAKES: 4 }
         run: |
-          python clip/social/studio/voice_clone.py film/lines.json clip voice ${{ matrix.part }} 5 2>&1 | grep -v 'Missing byte'
+          python clip/social/studio/voice_clone.py work/lines.json clip voice ${{ matrix.part }} 6 2>&1 | grep -v 'Missing byte'
           test -f voice/stats-${{ matrix.part }}.json
       - uses: actions/upload-artifact@v4
-        with: { name: 'voice-${{ matrix.part }}', path: voice/, retention-days: 3 }
+        with: { name: 'voice-${{ matrix.part }}', path: voice/, retention-days: 7 }
+  reel:
+    needs: [ask, voice]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: DnyaneshKawade/TrackMeFit
+          ref: ${{ env.APP_REF }}
+          token: ${{ secrets.APP_REPO_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci --no-audit --no-fund > /dev/null
+      - name: Get the browser and ffmpeg
+        run: |
+          npx playwright install chromium > /dev/null
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null)
+      - uses: actions/download-artifact@v4
+        with: { name: story, path: out, run-id: '${{ needs.ask.outputs.run }}', github-token: '${{ github.token }}' }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'voice-*', merge-multiple: true, path: out }
+      - name: Draw the Reel
+        env: { OUT: out, LOOK: film }
+        run: npx vite-node social/studio/study-run.ts draw | tee out/draw.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reel
+          path: |
+            out/reel.mp4
+            out/draw.log
+            out/*.json
+          retention-days: 7
