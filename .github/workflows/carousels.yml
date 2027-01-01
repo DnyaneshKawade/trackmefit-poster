@@ -47,8 +47,8 @@ jobs:
       - run: npm ci --no-audit --no-fund > /dev/null
       - run: npx playwright install chromium > /dev/null
       - name: How the second AI scores posts we know
-        if: ${{ inputs.judge }}
         env:
+          LOOK: ${{ inputs.judge && 'all' || 'only' }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: npx vite-node social/studio/judge-run.ts
       - name: Video scripts
