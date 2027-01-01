@@ -1,62 +1,15 @@
 name: Studio preview
-
-# Makes one study Reel with the new post generator (T-328, T-335). It never posts:
-# no job here has an Instagram, Facebook or database key.
+# Test branch only: the same lines at three levels of feeling. It never posts.
 on:
   workflow_dispatch:
     inputs:
-      ref:
-        description: 'app repo branch to run'
-        default: main
-      study:
-        description: 'PubMed number of one study (empty: the AI picks)'
-        default: ''
-      story:
-        description: 'ai: the AI writes. ours: our own checked story'
-        type: choice
-        options: [ai, ours]
-        default: ai
-
+      ref: { description: 'app repo branch', default: main }
+      study: { default: '' }
+      story: { default: 'ai' }
 permissions:
   contents: read
-
-concurrency:
-  group: studio
-  cancel-in-progress: false
-
-env:
-  APP_REF: ${{ inputs.ref }}
-
 jobs:
-  story:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          repository: DnyaneshKawade/TrackMeFit
-          ref: ${{ env.APP_REF }}
-          token: ${{ secrets.APP_REPO_TOKEN }}
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci --no-audit --no-fund > /dev/null
-      - name: Pick a study and write the story
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          STUDY: ${{ inputs.study }}
-          STORY: ${{ inputs.story }}
-          OUT: out
-        run: npx vite-node social/studio/study-run.ts lines
-      - run: cp social/studio/voice_clone.py out/
-      - uses: actions/upload-artifact@v4
-        with: { name: story, path: out/, retention-days: 3 }
-
   voice:
-    needs: story
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -64,62 +17,46 @@ jobs:
       matrix:
         part: [0, 1, 2, 3, 4, 5]
     steps:
-      - uses: actions/download-artifact@v4
-        with: { name: story, path: work }
-      # The voice sample stays in the private app repo. It is never put in an artifact here.
       - uses: actions/checkout@v7
         with:
           repository: DnyaneshKawade/TrackMeFit
-          ref: ${{ env.APP_REF }}
+          ref: ${{ inputs.ref }}
           token: ${{ secrets.APP_REPO_TOKEN }}
           persist-credentials: false
-          sparse-checkout: social/brand/voice
+          sparse-checkout: |
+            social/brand/voice
+            social/studio
           path: clip
       - uses: actions/setup-python@v5
         with: { python-version: '3.11' }
       - name: Install
         run: |
           pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
-          pip install -q chatterbox-tts==0.1.7 soundfile "setuptools<81" demucs==4.0.1
+          pip install -q chatterbox-tts==0.1.7 soundfile "setuptools<81" faster-whisper
       - name: Speak
+        env: { RAW: '1' }
         run: |
-          # Each line names its own voice sample and settings.
-          python work/voice_clone.py work/lines.json clip voice ${{ matrix.part }} 6 2>&1 | grep -v 'Missing byte'
+          python - <<'P'
+          import json
+          says = ['सोचो ज़रा, एक सेट या पाँच सेट, मसल किससे बनेगी?',
+                  'अरे, बंटी तो तेरह मिनट में ही घर पहुँच गया, समोसा भी गरम था।',
+                  'पर बल्ली? वो बेचारा अड़सठ मिनट तक पसीना बहाता रहा।',
+                  'आठ हफ़्ते बाद नतीजा आया, और सब हैरान रह गए।',
+                  'ताक़त दोनों की बराबर बढ़ी, हाँ, बिल्कुल बराबर!',
+                  'तो आज बस एक सेट से शुरू करो, और उस दोस्त को भेजो जो टाइम का बहाना बनाता है।']
+          json.dump([{'say': s, 'file': 'social/brand/voice/sadachbia.flac', 'seconds': 11, 'music': False, 'energy': e} for e in (0.7, 0.9, 1.2) for s in says], open('lines.json', 'w'), ensure_ascii=False)
+          P
+          python clip/social/studio/voice_clone.py lines.json clip voice ${{ matrix.part }} 6 2>&1 | grep -v 'Missing byte'
           test -f voice/stats-${{ matrix.part }}.json
+      - name: Read back what was said
+        run: |
+          python - <<'P'
+          import glob
+          from faster_whisper import WhisperModel
+          m = WhisperModel('small', device='cpu', compute_type='int8')
+          for f in sorted(glob.glob('voice/*.wav')):
+              s, _ = m.transcribe(f, language='hi')
+              print('HEARD', f, ' '.join(x.text.strip() for x in s), flush=True)
+          P
       - uses: actions/upload-artifact@v4
         with: { name: 'voice-${{ matrix.part }}', path: voice/, retention-days: 3 }
-
-  reel:
-    needs: voice
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          repository: DnyaneshKawade/TrackMeFit
-          ref: ${{ env.APP_REF }}
-          token: ${{ secrets.APP_REPO_TOKEN }}
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci --no-audit --no-fund > /dev/null
-      - name: Get the browser and ffmpeg
-        run: |
-          npx playwright install chromium > /dev/null
-          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null)
-      - uses: actions/download-artifact@v4
-        with: { name: story, path: out }
-      - uses: actions/download-artifact@v4
-        with: { pattern: 'voice-*', merge-multiple: true, path: out }
-      - name: Draw the Reel
-        env: { OUT: out }
-        run: npx vite-node social/studio/study-run.ts draw
-      - uses: actions/upload-artifact@v4
-        with:
-          name: reel
-          path: |
-            out/reel.mp4
-            out/*.json
-          retention-days: 7
