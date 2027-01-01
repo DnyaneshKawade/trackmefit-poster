@@ -45,7 +45,9 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          STUDY: ${{ inputs.study || (github.event_name == 'push' && '39377163') || '' }}
+          STUDY: ${{ inputs.study }}
+          # A push makes our own checked story. By hand, the AI writes.
+          STORY: ${{ github.event_name == 'push' && 'ours' || '' }}
           OUT: out
         run: npx vite-node social/studio/study-run.ts lines
       - run: cp social/studio/voice_clone.py out/
@@ -63,18 +65,25 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { name: story, path: work }
-      # The sample clip already lives on this branch.
+      # The voice sample stays in the private app repo. It is never put in an artifact here.
       - uses: actions/checkout@v7
-        with: { ref: test/voice-clone-compare, path: clip, persist-credentials: false }
+        with:
+          repository: DnyaneshKawade/TrackMeFit
+          ref: ${{ env.APP_REF }}
+          token: ${{ secrets.APP_REPO_TOKEN }}
+          persist-credentials: false
+          sparse-checkout: social/brand/voice
+          path: clip
       - uses: actions/setup-python@v5
         with: { python-version: '3.11' }
       - name: Install
         run: |
           pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
-          pip install -q chatterbox-tts==0.1.7 soundfile "setuptools<81"
+          pip install -q chatterbox-tts==0.1.7 soundfile "setuptools<81" demucs==4.0.1
       - name: Speak
+        env: { REMOVE_MUSIC: '1' }
         run: |
-          python work/voice_clone.py work/lines.json clip/vt/clip.flac voice ${{ matrix.part }} 6 2>&1 | grep -v 'Missing byte'
+          python work/voice_clone.py work/lines.json clip/social/brand/voice/sample.flac voice ${{ matrix.part }} 6 2>&1 | grep -v 'Missing byte'
           test -f voice/stats-${{ matrix.part }}.json
       - uses: actions/upload-artifact@v4
         with: { name: 'voice-${{ matrix.part }}', path: voice/, retention-days: 3 }
