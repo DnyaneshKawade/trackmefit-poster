@@ -19,6 +19,9 @@ on:
       from_run:
         description: 'use the story of this earlier run again (no AI calls)'
         default: ''
+      energy:
+        description: 'feeling in the voice, 0.7 to 1.2 (empty: as the story was written)'
+        default: ''
 
 permissions:
   contents: read
@@ -93,6 +96,8 @@ jobs:
           pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
           pip install -q chatterbox-tts==0.1.7 soundfile "setuptools<81" demucs==4.0.1
       - name: Speak
+        env:
+          ENERGY: ${{ inputs.energy }}
         run: |
           # Each line names its own voice sample and settings.
           python clip/social/studio/voice_clone.py work/lines.json clip voice ${{ matrix.part }} 6 2>&1 | grep -v 'Missing byte'
