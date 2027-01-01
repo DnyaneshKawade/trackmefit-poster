@@ -1,6 +1,6 @@
 name: Carousel preview
 
-# Lets the AI write carousels with the new post generator, and draws them (T-344). It never posts:
+# Lets the AI write carousels and video scripts with the new post generator, and draws them (T-344, T-351). It never posts:
 # no job here has an Instagram, Facebook or database key.
 on:
   workflow_dispatch:
@@ -28,12 +28,12 @@ concurrency:
 jobs:
   write:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v7
         with:
           repository: DnyaneshKawade/TrackMeFit
-          ref: ${{ inputs.ref || 'feat/T-344-write-and-replace' }}
+          ref: ${{ inputs.ref || 'feat/T-351-tale-writer' }}
           token: ${{ secrets.APP_REPO_TOKEN }}
           persist-credentials: false
       - uses: actions/setup-node@v7
@@ -42,13 +42,27 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund > /dev/null
       - run: npx playwright install chromium > /dev/null
-      - name: Write, check and draw
+      - name: How the second AI scores posts we know
+        if: ${{ !inputs.only }}
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: npx vite-node social/studio/judge-run.ts
+      - name: Video scripts
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           ONLY: ${{ inputs.only }}
           DAY: ${{ inputs.day }}
-          OUT: out
+          OUT: out/videos
+        run: npx vite-node social/studio/tale-write-run.ts
+      - name: Carousels
+        if: always()
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          ONLY: ${{ inputs.only }}
+          DAY: ${{ inputs.day }}
+          OUT: out/carousels
         run: npx vite-node social/studio/carousel-write-run.ts
       - uses: actions/upload-artifact@v4
         if: always()
