@@ -1,38 +1,24 @@
-# Temporary speed test for Hindi voice cloning. Never posts, uses no secrets.
-# The reference voice is synthetic (made with Kokoro), not a real person.
+# Temporary test of edge-tts Hindi voices. Never posts, uses no secrets.
 name: Voice speed test (temporary)
 on:
   push:
     branches: [test/voice-speed]
 permissions:
-  contents: read
+  contents: write
 jobs:
-  chatterbox:
+  edge:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        copy: [1, 2, 3]
-    defaults:
-      run:
-        working-directory: voice-test
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Install
-        run: |
-          pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
-          pip install -q chatterbox-tts==0.1.7 soundfile imageio-ffmpeg "setuptools<81"
-      - name: Make Hindi speech
-        run: |
-          lscpu | grep 'Model name'
-          "$(python -c 'import imageio_ffmpeg as i; print(i.get_ffmpeg_exe())')" -v error -y -i synthetic-ref.mp3 -ac 1 -ar 24000 ref.wav
-          python cb.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: chatterbox-${{ matrix.copy }}
-          path: voice-test/cb.wav
-          retention-days: 3
+      - run: |
+          pip install -q edge-tts && pip show edge-tts | grep Version
+          edge-tts --list-voices | grep 'hi-IN'
+          mkdir -p edge-out
+          T="क्या आप रोज़ जिम जाते हैं, फिर भी वज़न कम नहीं हो रहा? असली वजह अक्सर खाना होता है, कसरत नहीं। एक समोसे में लगभग ढाई सौ कैलोरी होती है, और उसे जलाने के लिए आधा घंटा तेज़ चलना पड़ता है। इसलिए आज से अपना खाना लिखना शुरू कीजिए। ट्रैक मी फिट ऐप में अपना खाना और कसरत दोनों लिखिए, और हर हफ्ते अपना फर्क खुद देखिए।"
+          ok=0
+          for n in 1 2 3 4 5; do for v in hi-IN-MadhurNeural hi-IN-SwaraNeural; do
+            s=$(date +%s.%N); if edge-tts --voice $v --text "$T" --write-media edge-out/$v.mp3 2>err.txt; then ok=$((ok+1)); r=OK; else r="FAIL $(tail -1 err.txt)"; fi
+            echo "TRY $n $v $r $(echo "$(date +%s.%N)-$s" | bc)s"; done; done; echo "TOTAL $ok/10"
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add edge-out && git commit -qm "Edge test audio" && git push -q
