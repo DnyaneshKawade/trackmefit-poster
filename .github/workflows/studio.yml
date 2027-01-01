@@ -14,6 +14,7 @@ jobs:
     timeout-minutes: 25
     strategy:
       max-parallel: 6
+      fail-fast: false
       matrix:
         part: [0, 1, 2, 3, 4, 5]
     steps:
@@ -49,13 +50,14 @@ jobs:
           python clip/social/studio/voice_clone.py lines.json clip voice ${{ matrix.part }} 6 2>&1 | grep -v 'Missing byte'
           test -f voice/stats-${{ matrix.part }}.json
       - name: Read back what was said
+        continue-on-error: true
         run: |
           python - <<'P'
-          import glob
+          import glob, librosa
           from faster_whisper import WhisperModel
           m = WhisperModel('small', device='cpu', compute_type='int8')
           for f in sorted(glob.glob('voice/*.wav')):
-              s, _ = m.transcribe(f, language='hi')
+              s, _ = m.transcribe(librosa.load(f, sr=16000)[0], language='hi')
               print('HEARD', f, ' '.join(x.text.strip() for x in s), flush=True)
           P
       - uses: actions/upload-artifact@v4
