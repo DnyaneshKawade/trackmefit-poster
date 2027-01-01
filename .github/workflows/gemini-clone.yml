@@ -1,0 +1,27 @@
+# Temporary listening test. Posts nothing, uses no secrets. Safe to delete with its branch.
+name: Voice clone samples (temporary)
+on:
+  push:
+    branches: [test/gemini-clone]
+    paths: ['gc/gen.py']
+permissions:
+  contents: read
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix: {part: [0, 1, 2, 3, 4, 5]}
+    defaults: {run: {working-directory: gc}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - run: |
+          pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q chatterbox-tts==0.1.7 soundfile "setuptools<81"
+      - run: python gen.py ${{ matrix.part }} 6
+      - uses: actions/upload-artifact@v4
+        with: {name: 'clone-${{ matrix.part }}', path: gc/out/, retention-days: 3}
