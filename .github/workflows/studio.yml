@@ -124,8 +124,10 @@ jobs:
       - run: npm ci --no-audit --no-fund > /dev/null
       - name: Get the browser and ffmpeg
         run: |
-          npx playwright install chromium > /dev/null
-          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null)
+          # A download may hang, so each try has a limit and there are three tries.
+          again() { for i in 1 2 3; do timeout "$@" && return; echo "try $i did not finish"; sleep 5; done; return 1; }
+          again 90 npx playwright install chromium > /dev/null
+          command -v ffmpeg || again 120 sudo sh -c 'apt-get update -qq && apt-get install -y -qq ffmpeg > /dev/null'
       - uses: actions/download-artifact@v4
         with:
           name: story
