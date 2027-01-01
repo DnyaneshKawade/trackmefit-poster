@@ -1,0 +1,53 @@
+name: Numbers
+
+# Once a day, reads how our own posts did: reach, saves, sends and watch time (T-338).
+# It never posts, replies or changes anything on Instagram. DK said yes to this on 1 January 2027.
+on:
+  schedule:
+    - cron: '23 21 * * *' # 2:53 AM India time, when no post goes out
+  workflow_dispatch:
+
+# The same group as the poster, because both save the same file.
+concurrency:
+  group: social
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  read:
+    # The poster's emergency pause stops this too.
+    if: vars.POSTER_PAUSE != 'yes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: DnyaneshKawade/TrackMeFit
+          token: ${{ secrets.APP_REPO_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund > /dev/null
+      - name: Read the numbers
+        env:
+          META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+        run: npx vite-node social/run.ts numbers
+      - name: Tell DK if it failed
+        # A new issue emails the repo owner. One open issue at a time.
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create numbers-stopped -R "$GITHUB_REPOSITORY" --color fbca04 --force > /dev/null
+          [ -n "$(gh issue list -R "$GITHUB_REPOSITORY" --state open --label numbers-stopped --json number --jq '.[0].number')" ] && exit 0
+          gh issue create -R "$GITHUB_REPOSITORY" --label numbers-stopped --assignee "$GITHUB_REPOSITORY_OWNER" --title "Reading the post numbers failed" \
+            --body "Posting goes on as before. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. Close this issue once it is fixed."
