@@ -9,7 +9,7 @@ on:
         description: 'app repo branch to run'
         default: main
       shape:
-        description: 'which script: mistake, day, guess or argument'
+        description: 'which script: learn, mistake, day, guess or argument'
         default: 'mistake'
   push:
     branches: [feat/T-343-story-preview]
@@ -23,8 +23,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  APP_REF: ${{ inputs.ref || 'feat/T-359-lively-voice' }}
-  ONLY: ${{ inputs.shape || 'mistake' }}
+  APP_REF: ${{ inputs.ref || 'feat/T-330-app-demos' }}
+  ONLY: ${{ inputs.shape || 'learn' }}
 
 jobs:
   story:
