@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  APP_REF: ${{ inputs.ref || 'feat/T-342-script-shapes' }}
+  APP_REF: ${{ inputs.ref || 'feat/T-351-tale-writer' }}
   ONLY: ${{ inputs.shape || 'mistake' }}
 
 jobs:
