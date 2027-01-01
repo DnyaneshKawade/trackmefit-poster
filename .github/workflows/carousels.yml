@@ -50,6 +50,7 @@ jobs:
         env:
           LOOK: ${{ inputs.judge && 'all' || 'only' }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        if: ${{ inputs.judge }}
         run: npx vite-node social/studio/judge-run.ts
       - name: Video scripts
         if: always()
