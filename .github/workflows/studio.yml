@@ -77,6 +77,7 @@ jobs:
       told: ${{ steps.list.outputs.told }}
       failed: ${{ steps.list.outputs.failed }}
       missing: ${{ steps.list.outputs.missing }}
+      full: ${{ steps.list.outputs.full }}
     steps:
       - id: list
         env:
@@ -91,6 +92,8 @@ jobs:
           { echo 'told<<END'; gh api --paginate "$list" --jq ".artifacts[] | $own | .name | select(test(\"^told-[0-9]+-[a-z0-9-]*$\"))" | sort -u; echo END; } >> "$GITHUB_OUTPUT"
           # Today's failed tries, such as failed-muscle-31268995 (app task T-407). Their studies are not tried again today.
           { echo 'failed<<END'; gh api --paginate "$list" --jq ".artifacts[] | $own | select(.created_at > \"$since\") | .name | select(test(\"^failed-[a-z0-9-]*$\"))"; echo END; } >> "$GITHUB_OUTPUT"
+          # Models that today's runs found used up (app task T-409).
+          { echo 'full<<END'; gh api --paginate "$list" --jq ".artifacts[] | $own | select(.created_at > \"$since\") | .name | select(test(\"^full-\"))"; echo END; } >> "$GITHUB_OUTPUT"
           missing=""
           for s in muscle diet fat-loss; do
             n=$(gh api "$list&name=ready-$s" --jq "[.artifacts[] | $own | select(.created_at > \"$since\")] | length")
@@ -141,6 +144,14 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --no-audit --no-fund > /dev/null
+      # Words already spelled in Hindi letters by earlier runs, so the AI is not asked again (app task T-409).
+      - name: The saved spellings
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p spell
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=spellings&per_page=20" --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].id // empty')
+          if [ -n "$id" ]; then gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > spell.zip && unzip -qo spell.zip -d spell && echo "$(jq length spell/spellings.json) saved spellings"; else echo "no saved spellings yet"; fi
       - name: Pick a study and write the story
         id: write
         env:
@@ -150,6 +161,8 @@ jobs:
           SUBJECT: ${{ needs.plan.outputs.subject }}
           TOLD: ${{ needs.plan.outputs.told }}
           FAILED: ${{ needs.plan.outputs.failed }}
+          AI_FULL: ${{ needs.plan.outputs.full }}
+          SPELLINGS: spell/spellings.json
           # Each run starts from other topics, so a new try does not meet the same studies.
           ROUND: ${{ github.run_number }}
           STORY: ${{ inputs.story || 'ai' }}
@@ -163,6 +176,17 @@ jobs:
           if [ -f out/failed.txt ]; then echo "failed=$(head -c 200 out/failed.txt | tr -cd 'a-z0-9-')" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/upload-artifact@v4
         with: { name: story, path: out/, retention-days: 14 }
+      # Only runs of main save the list, so a test branch never changes it.
+      - if: ${{ always() && github.ref == 'refs/heads/main' && hashFiles('spell/spellings.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with: { name: spellings, path: spell/spellings.json, retention-days: 90, overwrite: true }
+      # The models this run found used up, so later runs today skip them (app task T-409). Only the name counts.
+      - id: full-story
+        if: always()
+        run: if [ -f out/full.txt ]; then echo "name=$(head -c 250 out/full.txt | tr -cd 'a-z0-9._-')" >> "$GITHUB_OUTPUT"; fi
+      - if: ${{ always() && steps.full-story.outputs.name != '' }}
+        uses: actions/upload-artifact@v4
+        with: { name: '${{ steps.full-story.outputs.name }}', path: out/full.txt, retention-days: 1 }
       # Only the name counts. It lives one day, as each day starts fresh.
       - if: ${{ steps.write.outputs.failed != '' }}
         uses: actions/upload-artifact@v4

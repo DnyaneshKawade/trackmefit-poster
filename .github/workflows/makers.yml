@@ -43,7 +43,15 @@ jobs:
       day: ${{ steps.plan.outputs.day }}
       push: ${{ steps.plan.outputs.push }}
       app: ${{ steps.plan.outputs.app }}
+      full: ${{ steps.full.outputs.full }}
     steps:
+      # Models that today's runs found used up, so these runs skip them (app task T-409).
+      - id: full
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          since="$(date -u +%F)T08:00:00Z"
+          { echo 'full<<END'; gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq ".artifacts[] | select((.expired | not) and .workflow_run.head_branch == \"main\" and .workflow_run.head_repository_id == .workflow_run.repository_id) | select(.created_at > \"$since\") | .name | select(test(\"^full-\"))"; echo END; } >> "$GITHUB_OUTPUT"
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
@@ -89,7 +97,15 @@ jobs:
           DAY: ${{ needs.plan.outputs.day }}
           ALL: '1'
           OUT: out
+          AI_FULL: ${{ needs.plan.outputs.full }}
         run: npx vite-node social/studio/push-run.ts
+      # The models this run found used up, so later runs today skip them (app task T-409). Only the name counts.
+      - id: full-push
+        if: always()
+        run: if [ -f out/full.txt ]; then echo "name=$(head -c 250 out/full.txt | tr -cd 'a-z0-9._-')" >> "$GITHUB_OUTPUT"; fi
+      - if: ${{ always() && steps.full-push.outputs.name != '' }}
+        uses: actions/upload-artifact@v4
+        with: { name: '${{ steps.full-push.outputs.name }}', path: out/full.txt, retention-days: 1 }
       # A folder has a post.json only when its post passed every check.
       - uses: actions/upload-artifact@v4
         if: hashFiles('out/1/post.json') != ''
@@ -125,6 +141,14 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund > /dev/null
       - run: npx playwright install chromium > /dev/null
+      # Words already spelled in Hindi letters by earlier runs, so the AI is not asked again (app task T-409).
+      - name: The saved spellings
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p spell
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=spellings&per_page=20" --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].id // empty')
+          if [ -n "$id" ]; then gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > spell.zip && unzip -qo spell.zip -d spell && echo "$(jq length spell/spellings.json) saved spellings"; else echo "no saved spellings yet"; fi
       - name: Write and check the app Reel's script
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -132,7 +156,20 @@ jobs:
           DAY: ${{ needs.plan.outputs.day }}
           ONLY: learn
           OUT: written
+          AI_FULL: ${{ needs.plan.outputs.full }}
+          SPELLINGS: spell/spellings.json
         run: npx vite-node social/studio/tale-write-run.ts
+      # Only runs of main save the list, so a test branch never changes it.
+      - if: ${{ always() && github.ref == 'refs/heads/main' && hashFiles('spell/spellings.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with: { name: spellings, path: spell/spellings.json, retention-days: 90, overwrite: true }
+      # The models this run found used up, so later runs today skip them (app task T-409). Only the name counts.
+      - id: full-script
+        if: always()
+        run: if [ -f written/full.txt ]; then echo "name=$(head -c 250 written/full.txt | tr -cd 'a-z0-9._-')" >> "$GITHUB_OUTPUT"; fi
+      - if: ${{ always() && steps.full-script.outputs.name != '' }}
+        uses: actions/upload-artifact@v4
+        with: { name: '${{ steps.full-script.outputs.name }}', path: written/full.txt, retention-days: 1 }
       - id: passed
         run: |
           [ -f written/learn/story.json ] && echo "passed=yes" >> "$GITHUB_OUTPUT" || echo "No script passed every check, so there is no app Reel."
