@@ -8,7 +8,12 @@ on:
     workflows: [Social, Studio preview, Daily makers]
     types: [completed]
     branches: [main]
+  # Each maker run also starts this when it ends (app task T-407), because GitHub does not do it for runs it started.
   workflow_dispatch:
+    inputs:
+      after:
+        description: 'the run that just ended, which does not count as at work'
+        default: ''
 
 permissions:
   actions: write
@@ -26,6 +31,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: repos/${{ github.repository }}
+          AFTER: ${{ inputs.after }}
         run: |
           # The free AI limits start again at 1:30 PM India time. Nothing is made before that, or late at night.
           now=$(TZ=Asia/Kolkata date +%H%M); today=$(TZ=Asia/Kolkata date +%F)
@@ -34,7 +40,7 @@ jobs:
           runs() { gh api "$REPO/actions/workflows/$1/runs?branch=main&created=>=$since&per_page=50" --jq "$2"; }
           # The makers share the same AI limits, so only one works at a time.
           for w in studio.yml makers.yml; do
-            busy=$(runs "$w" '[.workflow_runs[] | select(.status != "completed")] | length')
+            busy=$(runs "$w" "[.workflow_runs[] | select(.status != \"completed\" and (.id | tostring) != \"$AFTER\")] | length")
             if [ "$busy" -gt 0 ]; then echo "$w is at work"; exit 0; fi
           done
           missing() { [ "$(gh api "$REPO/actions/artifacts?name=ready-$1&per_page=20" --jq "[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == \"main\" and .created_at >= \"$since\")] | length")" -eq 0 ]; }
