@@ -177,6 +177,10 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          # Saved study cards and the job list (app task T-417). The key opens only the poster tables.
+          POSTER_MAKER_KEY: ${{ secrets.POSTER_MAKER_KEY }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           STUDY: ${{ inputs.study }}
           SUBJECT: ${{ needs.plan.outputs.subject }}
           TOLD: ${{ needs.plan.outputs.told }}

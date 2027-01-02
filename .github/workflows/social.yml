@@ -68,6 +68,9 @@ jobs:
       META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
       SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      # Marks a post as posted in the job list (app task T-417).
+      POSTER_MAKER_KEY: ${{ secrets.POSTER_MAKER_KEY }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
     steps:
       - name: What to do
         id: plan
