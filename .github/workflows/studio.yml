@@ -3,7 +3,8 @@ name: Studio preview
 # Makes one study Reel with the new post generator (T-328, T-335). It never posts:
 # no job here has an Instagram, Facebook or database key.
 #
-# By itself it makes tomorrow's three research Reels (app task T-395). The free AI limits start
+# Muscle comes first, because its Reel goes out at 7 PM the same day.
+# By itself it makes the next three research Reels (app task T-395). The free AI limits start
 # again at 1:30 PM India time. Each run makes the first subject that has no Reel yet today, so
 # the later runs try again what failed, and end at once when all three are ready.
 on:
@@ -16,6 +17,10 @@ on:
     - cron: '1 13 * * *' # 6:31 PM
   workflow_dispatch:
     inputs:
+      daily:
+        description: 'do what the timer does: make the next Reel that is missing today'
+        type: boolean
+        default: false
       ref:
         description: 'app repo branch to run'
         default: main
@@ -74,7 +79,7 @@ jobs:
       - id: next
         env:
           GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_name }}
+          DAILY: ${{ github.event_name == 'schedule' || inputs.daily }}
           ASKED: ${{ inputs.subject }}
         run: |
           set -euo pipefail
@@ -85,12 +90,12 @@ jobs:
             gh api --paginate "$list" --jq '.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id) | .name | select(test("^told-[0-9]+-[a-z0-9-]*$"))' | sort -u
             echo END
           } >> "$GITHUB_OUTPUT"
-          if [ "$EVENT" != schedule ]; then
+          if [ "$DAILY" != true ]; then
             [ "$ASKED" = any ] || echo "subject=$ASKED" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           since="$(date -u +%F)T08:00:00Z"
-          for s in diet fat-loss muscle; do
+          for s in muscle diet fat-loss; do
             n=$(gh api "$list&name=ready-$s" --jq "[.artifacts[] | select(.workflow_run.head_branch == \"main\" and .workflow_run.head_repository_id == .workflow_run.repository_id) | select(.created_at > \"$since\")] | length")
             if [ "$n" = 0 ]; then echo "next: $s"; echo "subject=$s" >> "$GITHUB_OUTPUT"; exit 0; fi
           done
@@ -98,7 +103,7 @@ jobs:
 
   story:
     needs: plan
-    if: ${{ inputs.from_run == '' && (github.event_name != 'schedule' || needs.plan.outputs.subject != '') }}
+    if: ${{ inputs.from_run == '' && (!(github.event_name == 'schedule' || inputs.daily) || needs.plan.outputs.subject != '') }}
     outputs:
       told: ${{ steps.write.outputs.told }}
     runs-on: ubuntu-24.04
@@ -134,7 +139,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: story, path: out/, retention-days: 14 }
       # A daily run without a passed story stops here, and a later one tries again.
-      - if: ${{ github.event_name == 'schedule' && steps.write.outputs.told == '' }}
+      - if: ${{ (github.event_name == 'schedule' || inputs.daily) && steps.write.outputs.told == '' }}
         run: echo '::error::no AI story passed'; exit 1
 
   # Gemini reads the whole Reel in one call (app task T-390). If it can't, the clone below speaks.
@@ -263,7 +268,7 @@ jobs:
           retention-days: 14
       # Offers the Reel to the poster, for the next day. The poster looks for these names.
       - id: offer
-        if: ${{ github.event_name == 'schedule' && needs.story.outputs.told != '' }}
+        if: ${{ (github.event_name == 'schedule' || inputs.daily) && needs.story.outputs.told != '' }}
         run: test -f out/post.json
       - if: ${{ steps.offer.outcome == 'success' }}
         uses: actions/upload-artifact@v4
