@@ -199,7 +199,8 @@ jobs:
       # Only runs of main save the list, so a test branch never changes it.
       - if: ${{ always() && github.ref == 'refs/heads/main' && hashFiles('spell/spellings.json') != '' }}
         uses: actions/upload-artifact@v4
-        with: { name: spellings, path: spell/spellings.json, retention-days: 90, overwrite: true }
+        # The spellings and, from the Studio, the study cards (app task T-414), kept together.
+        with: { name: spellings, path: spell/, retention-days: 90, overwrite: true }
       # The models this run found used up, so later runs today skip them (app task T-409). Only the name counts.
       - id: full-story
         if: always()
