@@ -77,7 +77,7 @@ jobs:
           OUT: out
         run: npx vite-node social/studio/study-run.ts lines
       - uses: actions/upload-artifact@v4
-        with: { name: story, path: out/, retention-days: 3 }
+        with: { name: story, path: out/, retention-days: 14 }
 
   # Gemini reads the whole Reel in one call (app task T-390). If it can't, the clone below speaks.
   speak:
@@ -114,7 +114,7 @@ jobs:
           VOICE_DIR: voice
         run: npx vite-node social/studio/study-voice-run.ts
       - uses: actions/upload-artifact@v4
-        with: { name: voice-gemini, path: voice/, retention-days: 3 }
+        with: { name: voice-gemini, path: voice/, retention-days: 14 }
 
   voice:
     needs: [story, speak]
@@ -159,7 +159,7 @@ jobs:
           python clip/social/studio/voice_clone.py work/lines.json clip voice ${{ matrix.part }} 6 2>&1 | grep -v 'Missing byte'
           test -f voice/stats-${{ matrix.part }}.json
       - uses: actions/upload-artifact@v4
-        with: { name: 'voice-${{ matrix.part }}', path: voice/, retention-days: 3 }
+        with: { name: 'voice-${{ matrix.part }}', path: voice/, retention-days: 14 }
 
   reel:
     needs: [speak, voice]
@@ -202,4 +202,4 @@ jobs:
             out/reel.mp4
             out/cover.jpg
             out/*.json
-          retention-days: 7
+          retention-days: 14
