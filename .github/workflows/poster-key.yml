@@ -1,0 +1,33 @@
+name: Register the makers key
+# Saves the sha256 of the makers' own key in the database (app task T-417), so the makers can reach
+# only the poster tables. Run it once after POSTER_MAKER_KEY is added or changed. The key itself never leaves GitHub.
+on:
+  workflow_dispatch:
+    inputs:
+      brand:
+        description: 'the brand the key is for'
+        default: trackmefit
+
+permissions: {}
+
+jobs:
+  register:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Save the key's hash
+        env:
+          KEY: ${{ secrets.POSTER_MAKER_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SERVICE: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          BRAND: ${{ inputs.brand }}
+        run: |
+          set -euo pipefail
+          if [ "${#KEY}" -lt 32 ]; then echo "POSTER_MAKER_KEY is missing or shorter than 32 letters"; exit 1; fi
+          [[ "$BRAND" =~ ^[a-z0-9-]{1,40}$ ]] || { echo "bad brand name"; exit 1; }
+          hash=$(printf '%s' "$KEY" | sha256sum | cut -c1-64)
+          code=$(curl -s -o out.txt -w '%{http_code}' -X POST "${SUPABASE_URL%/}/rest/v1/poster_keys?on_conflict=brand" \
+            -H "apikey: $SERVICE" -H "authorization: Bearer $SERVICE" -H 'content-type: application/json' \
+            -H 'prefer: resolution=merge-duplicates,return=minimal' \
+            -d "{\"brand\":\"$BRAND\",\"key_hash\":\"\\\\x$hash\"}")
+          echo "database answered $code"; [ "$code" -lt 300 ] || { head -c 300 out.txt; exit 1; }
