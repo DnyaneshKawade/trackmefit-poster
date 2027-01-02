@@ -4,9 +4,12 @@ name: Daily makers
 # no job here has an Instagram, Facebook or database key. social.yml posts what it finds as ready-push and ready-app.
 on:
   schedule:
-    # 15:30 IST, between the research Reel runs, because all share the same free AI limits. 16:10 is the backup.
-    - cron: '0 10 * * *'
-    - cron: '40 10 * * *'
+    # 15:33 IST, between the research Reel runs, because all share the same free AI limits.
+    # The later ones try again when GitHub's timer was missed or no post passed. They do nothing when posts are there.
+    - cron: '3 10 * * *'
+    - cron: '43 10 * * *'
+    - cron: '23 11 * * *'
+    - cron: '13 14 * * *'
   workflow_dispatch:
     inputs:
       ref:
@@ -53,7 +56,7 @@ jobs:
           for kind in push app; do
             want=yes
             case "$WHAT" in both|"$kind") ;; *) want=no ;; esac
-            # The backup timer does nothing when the first one already made a post.
+            # A later timer does nothing when an earlier one already made a post.
             if [ "$BY" = schedule ]; then
               made=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=ready-$kind&per_page=20" --jq '.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "main") | .created_at' | while read -r t; do TZ=Asia/Kolkata date -d "$t" +%F; done | grep -c "^$today$" || true)
               [ "$made" -gt 0 ] && want=no
