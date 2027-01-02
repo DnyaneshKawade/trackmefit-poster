@@ -192,9 +192,46 @@ jobs:
         if: always()
         with: { name: app-report, path: written/report.json, retention-days: 30 }
 
-  voice:
+  # Gemini reads the whole app Reel in one call, as in the Studio (app task T-390; DK, 2 January 2027). If it can't,
+  # the cloned voice below speaks.
+  speak:
     needs: script
     if: always() && needs.script.outputs.passed == 'yes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      done: ${{ steps.say.outputs.done }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: DnyaneshKawade/TrackMeFit
+          ref: ${{ env.APP_REF }}
+          token: ${{ secrets.APP_REPO_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund > /dev/null
+      - uses: actions/download-artifact@v4
+        with: { name: app-story, path: out }
+      - name: Speak with Gemini
+        id: say
+        # A failure here only means the cloned voice speaks instead.
+        continue-on-error: true
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          VOICE: auto
+          OUT: out
+          VOICE_DIR: voice
+        run: npx vite-node social/studio/study-voice-run.ts
+      - uses: actions/upload-artifact@v4
+        if: steps.say.outputs.done == 'true'
+        with: { name: app-voice-gemini, path: voice/, retention-days: 3 }
+
+  voice:
+    needs: [script, speak]
+    if: always() && needs.script.outputs.passed == 'yes' && needs.speak.outputs.done != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -231,8 +268,8 @@ jobs:
         with: { name: 'app-voice-${{ matrix.part }}', path: voice/, retention-days: 3 }
 
   reel:
-    needs: [plan, voice]
-    if: always() && needs.voice.result == 'success'
+    needs: [plan, speak, voice]
+    if: always() && (needs.voice.result == 'success' || needs.speak.outputs.done == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
