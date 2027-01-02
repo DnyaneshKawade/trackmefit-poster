@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  APP_REF: ${{ inputs.ref || 'feat/T-330-app-demos' }}
+  APP_REF: ${{ inputs.ref || 'tool/T-368-human-look' }}
   ONLY: ${{ inputs.shape || 'learn' }}
 
 jobs:
