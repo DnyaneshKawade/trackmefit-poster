@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: DnyaneshKawade/TrackMeFit
-          ref: ${{ inputs.ref || 'feat/T-364-editor' }}
+          ref: ${{ inputs.ref || 'tool/T-366-english-push' }}
           token: ${{ secrets.APP_REPO_TOKEN }}
           persist-credentials: false
       - uses: actions/setup-node@v7
@@ -53,7 +53,7 @@ jobs:
         if: ${{ inputs.judge }}
         run: npx vite-node social/studio/judge-run.ts
       - name: Video scripts
-        if: always()
+        if: always() && github.event_name == 'workflow_dispatch'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -62,7 +62,7 @@ jobs:
           OUT: out/videos
         run: npx vite-node social/studio/tale-write-run.ts
       - name: Carousels
-        if: always()
+        if: always() && github.event_name == 'workflow_dispatch'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -70,6 +70,15 @@ jobs:
           DAY: ${{ inputs.day }}
           OUT: out/carousels
         run: npx vite-node social/studio/carousel-write-run.ts
+      - name: Motivation carousels, one in each look
+        if: always()
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          DAY: ${{ inputs.day }}
+          ALL: '1'
+          OUT: out/push
+        run: npx vite-node social/studio/push-run.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
