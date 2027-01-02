@@ -83,6 +83,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: repos/${{ github.repository }}
+          AI_KEYS: ${{ secrets.GEMINI_API_KEY }}${{ secrets.GROQ_API_KEY }}
         run: |
           set -euo pipefail
           # Anyone can send a pull request from a copy of this repository, so only runs of its own main branch count.
@@ -90,11 +91,13 @@ jobs:
           own='select(.expired | not) | select(.workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)'
           # The free AI limits start again at 1:30 PM India time, so a day's work starts then (08:00 UTC).
           since="$(date -u +%F)T08:00:00Z"
+          # A used-up list counts only for the keys that found it, so new keys start fresh.
+          tag="$(printf %s "$AI_KEYS" | sha256sum | cut -c1-8)"
           { echo 'told<<END'; gh api --paginate "$list" --jq ".artifacts[] | $own | .name | select(test(\"^told-[0-9]+-[a-z0-9-]*$\"))" | sort -u; echo END; } >> "$GITHUB_OUTPUT"
           # Today's failed tries, such as failed-muscle-31268995 (app task T-407). Their studies are not tried again today.
           { echo 'failed<<END'; gh api --paginate "$list" --jq ".artifacts[] | $own | select(.created_at > \"$since\") | .name | select(test(\"^failed-[a-z0-9-]*$\"))"; echo END; } >> "$GITHUB_OUTPUT"
           # Models that today's runs found used up (app task T-409).
-          { echo 'full<<END'; gh api --paginate "$list" --jq ".artifacts[] | $own | select(.created_at > \"$since\") | .name | select(test(\"^full-\"))"; echo END; } >> "$GITHUB_OUTPUT"
+          { echo 'full<<END'; gh api --paginate "$list" --jq ".artifacts[] | $own | select(.created_at > \"$since\") | .name | select(test(\"^full-.*__k$tag$\"))"; echo END; } >> "$GITHUB_OUTPUT"
           # The makers keep a reserve of checked posts, so a bad AI day leaves no gap (app task T-410). The poster counts the
           # unused ones in the artifact "stock". A kind is missing when its unused posts, and those made since that count,
           # are under its target. With no count yet, one made today is enough, as before.
@@ -200,7 +203,9 @@ jobs:
       # The models this run found used up, so later runs today skip them (app task T-409). Only the name counts.
       - id: full-story
         if: always()
-        run: if [ -f out/full.txt ]; then echo "name=$(head -c 250 out/full.txt | tr -cd 'a-z0-9._-')" >> "$GITHUB_OUTPUT"; fi
+        env:
+          AI_KEYS: ${{ secrets.GEMINI_API_KEY }}${{ secrets.GROQ_API_KEY }}
+        run: tag="$(printf %s "$AI_KEYS" | sha256sum | cut -c1-8)"; if [ -f out/full.txt ]; then echo "name=$(head -c 250 out/full.txt | tr -cd 'a-z0-9._-')__k$tag" >> "$GITHUB_OUTPUT"; fi
       - if: ${{ always() && steps.full-story.outputs.name != '' }}
         uses: actions/upload-artifact@v4
         with: { name: '${{ steps.full-story.outputs.name }}', path: out/full.txt, retention-days: 1 }
