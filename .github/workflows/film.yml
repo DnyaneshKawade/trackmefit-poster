@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  APP_REF: 861f9cf690b412daf38f2a87136f0aa2f848d06b
+  APP_REF: a19902b1821a160c0b13306e076f1e6f7f89054e
 
 jobs:
   ask:
@@ -26,6 +26,21 @@ jobs:
       - uses: actions/checkout@v7
       - id: r
         run: echo "run=$(jq -r .from_run film/request.json)" >> "$GITHUB_OUTPUT"
+      # The lines are written once more, with a feeling for each. No AI call.
+      - uses: actions/checkout@v7
+        with:
+          repository: DnyaneshKawade/TrackMeFit
+          ref: ${{ env.APP_REF }}
+          token: ${{ secrets.APP_REPO_TOKEN }}
+          persist-credentials: false
+          path: app
+      - uses: actions/setup-node@v7
+        with: { node-version-file: app/.nvmrc, cache: npm, cache-dependency-path: app/package-lock.json }
+      - uses: actions/download-artifact@v4
+        with: { name: story, path: work, run-id: '${{ steps.r.outputs.run }}', github-token: '${{ github.token }}' }
+      - run: cd app && npm ci --no-audit --no-fund > /dev/null && OUT=../work LOOK=film npx vite-node social/studio/study-run.ts again
+      - uses: actions/upload-artifact@v4
+        with: { name: lines, path: work/lines.json, retention-days: 7 }
   voice:
     needs: ask
     runs-on: ubuntu-24.04
@@ -36,7 +51,7 @@ jobs:
         part: [0, 1, 2, 3, 4, 5]
     steps:
       - uses: actions/download-artifact@v4
-        with: { name: story, path: work, run-id: '${{ needs.ask.outputs.run }}', github-token: '${{ github.token }}' }
+        with: { name: lines, path: work }
       # The voice sample stays in the private app repo. It is never put in an artifact here.
       - uses: actions/checkout@v7
         with:
