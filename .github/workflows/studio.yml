@@ -82,6 +82,7 @@ jobs:
       - id: list
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: repos/${{ github.repository }}
         run: |
           set -euo pipefail
           # Anyone can send a pull request from a copy of this repository, so only runs of its own main branch count.
@@ -94,13 +95,28 @@ jobs:
           { echo 'failed<<END'; gh api --paginate "$list" --jq ".artifacts[] | $own | select(.created_at > \"$since\") | .name | select(test(\"^failed-[a-z0-9-]*$\"))"; echo END; } >> "$GITHUB_OUTPUT"
           # Models that today's runs found used up (app task T-409).
           { echo 'full<<END'; gh api --paginate "$list" --jq ".artifacts[] | $own | select(.created_at > \"$since\") | .name | select(test(\"^full-\"))"; echo END; } >> "$GITHUB_OUTPUT"
-          missing=""
+          # The makers keep a reserve of checked posts, so a bad AI day leaves no gap (app task T-410). The poster counts the
+          # unused ones in the artifact "stock". A kind is missing when its unused posts, and those made since that count,
+          # are under its target. With no count yet, one made today is enough, as before.
+          sid=$(gh api "$REPO/actions/artifacts?name=stock&per_page=20" --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)][0] | "\(.id) \(.created_at)"' || true)
+          stock=""; counted="$since"
+          if [ -n "$sid" ] && [ "${sid%% *}" != null ]; then
+            rm -rf stock && gh api "$REPO/actions/artifacts/${sid%% *}/zip" > stock.zip && unzip -qo stock.zip -d stock && stock=$(tr -cd 'a-z0-9.-' < stock/stock.txt) && counted=${sid#* }
+          fi
+          echo "stock: ${stock:-not counted yet}"
+          made() { for n in "$@"; do gh api "$REPO/actions/artifacts?name=$n&per_page=30" --jq "[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == \"main\" and .workflow_run.head_repository_id == .workflow_run.repository_id and .created_at >= \"$counted\")] | length"; done | awk '{ s += $1 } END { print s + 0 }'; }
+          # have KIND ARTIFACT...: the unused posts of a kind, and those made since the count.
+          have() { local kind=$1; shift; local left; left=$(echo "$stock" | tr '.' '\n' | awk -v k="$kind" 'p { print; exit } $0 == k { p = 1 }'); echo $(( ${left:-0} + $(made "$@") )); }
+          # missing KIND TARGET ARTIFACT...
+          missing() { local kind=$1 target=$2; shift 2; [ -z "$stock" ] && target=1; [ "$(have "$kind" "$@")" -lt "$target" ]; }
+          # A subject with nothing left comes first; then the ones that only build their reserve.
+          empty=""; missing=""
           for s in muscle diet fat-loss; do
-            n=$(gh api "$list&name=ready-$s" --jq "[.artifacts[] | $own | select(.created_at > \"$since\")] | length")
-            [ "$n" = 0 ] && missing="$missing $s"
+            if missing "$s" 3 "ready-$s"; then missing="$missing $s"; [ "$(have "$s" "ready-$s")" = 0 ] && empty="$empty $s"; fi
           done
-          echo "missing:${missing:- none}"
+          echo "missing:${missing:- none}, with nothing left:${empty:- none}"
           echo "missing=$missing" >> "$GITHUB_OUTPUT"
+          echo "order=$empty $(for s in muscle diet fat-loss; do [[ " $empty " == *" $s "* ]] || echo -n "$s "; done)" >> "$GITHUB_OUTPUT"
       # Of the subjects still missing, the one that failed least often today, so one hard subject never blocks the other two.
       - uses: actions/checkout@v7
         if: github.event_name == 'schedule' || inputs.daily
@@ -114,7 +130,7 @@ jobs:
         env:
           DAILY: ${{ github.event_name == 'schedule' || inputs.daily }}
           ASKED: ${{ inputs.subject }}
-          ORDER: muscle diet fat-loss
+          ORDER: ${{ steps.list.outputs.order }}
           MISSING: ${{ steps.list.outputs.missing }}
           FAILED: ${{ steps.list.outputs.failed }}
         run: |
@@ -230,7 +246,7 @@ jobs:
           VOICE_DIR: voice
         run: npx vite-node social/studio/study-voice-run.ts
       - uses: actions/upload-artifact@v4
-        with: { name: voice-gemini, path: voice/, retention-days: 14 }
+        with: { name: voice-gemini, path: voice/, retention-days: 3 }
 
   voice:
     needs: [story, speak]
@@ -275,7 +291,7 @@ jobs:
           python clip/social/studio/voice_clone.py work/lines.json clip voice ${{ matrix.part }} 6 2>&1 | grep -v 'Missing byte'
           test -f voice/stats-${{ matrix.part }}.json
       - uses: actions/upload-artifact@v4
-        with: { name: 'voice-${{ matrix.part }}', path: voice/, retention-days: 14 }
+        with: { name: 'voice-${{ matrix.part }}', path: voice/, retention-days: 3 }
 
   reel:
     needs: [plan, story, speak, voice]
@@ -318,7 +334,7 @@ jobs:
             out/reel.mp4
             out/cover.jpg
             out/*.json
-          retention-days: 14
+          retention-days: 5
       # Offers the Reel to the poster, for the next day. The poster looks for these names.
       # A run started by hand counts too, when it is an AI story on main in the film look and its subject still has no Reel
       # today (app task T-407). A run for one asked-for study does not, as that study may have a Reel already.
@@ -340,7 +356,8 @@ jobs:
             out/cover.jpg
             out/post.json
           if-no-files-found: error
-          retention-days: 14
+          # A Reel may wait in the reserve for some days (app task T-410).
+          retention-days: 30
       # Tells later runs which study and topic this was.
       - if: ${{ steps.offer.outcome == 'success' }}
         uses: actions/upload-artifact@v4
