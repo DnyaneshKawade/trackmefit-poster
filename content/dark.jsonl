@@ -2474,3 +2474,164 @@
 {"text": "Your routine is defined by your first action.", "step": "Start your workout now.", "topic": "phone scrolling", "score": 9}
 {"text": "You never know what you can do until you try.", "step": "Do 15 burpees now.", "topic": "phone scrolling", "score": 10}
 {"text": "The hardest part is beginning.", "step": "Just start.", "topic": "phone scrolling", "score": 9}
+{"text": "You're not broken. You're just untested.", "step": "Test yourself with a new challenge.", "topic": "comparing yourself to others", "score": 9}
+{"text": "You're not strong. You're just afraid to push.", "step": "Try one heavy rep more.", "topic": "comparing yourself to others", "score": 9}
+{"text": "You're not weak. You're just avoiding pain.", "step": "Push through one more rep.", "topic": "comparing yourself to others", "score": 9}
+{"text": "You're not slow. You're just out of practice.", "step": "Work on one skill today.", "topic": "comparing yourself to others", "score": 9}
+{"text": "Sore muscles don't build muscle.", "step": "Do a mobility routine instead.", "topic": "a busy work day", "score": 9}
+{"text": "You're not too tired. You're too weak.", "step": "Do 10 bodyweight squats.", "topic": "a busy work day", "score": 10}
+{"text": "You're not too busy. You're too scared.", "step": "Send a workout reminder to a friend.", "topic": "a busy work day", "score": 9}
+{"text": "You focus on what you lack.", "step": "Celebrate what you have accomplished.", "topic": "staying patient", "score": 9}
+{"text": "The only excuse you need is to train.", "step": "Pick up a dumbbell right now.", "topic": "comparing yourself to others", "score": 9}
+{"text": "You're not lazy. You're just out of practice.", "step": "Do 10 push-ups now.", "topic": "comparing yourself to others", "score": 10}
+{"text": "Your excuses are just a way to stay small.", "step": "Write your goals on your hand.", "topic": "comparing yourself to others", "score": 9}
+{"text": "You run from excuses or run miles?", "step": "Choose miles.", "topic": "the treadmill", "score": 9}
+{"text": "Are you stronger than your excuses?", "step": "Prove it today.", "topic": "the treadmill", "score": 9}
+{"text": "Running is the only truth.", "step": "Face it.", "topic": "the treadmill", "score": 10}
+{"text": "Strength is not a destination; it's a daily decision.", "step": "Decide to workout now.", "topic": "phone scrolling", "score": 9}
+{"text": "The gym is free of judgment; you bring your excuses.", "step": "Leave your excuses at the door.", "topic": "phone scrolling", "score": 9}
+{"text": "Deadlifts are not optional. Move.", "step": "Grab the bar today.", "topic": "deadlifts", "score": 9}
+{"text": "The hardest rep is the one you skip.", "step": "Deadlift today.", "topic": "deadlifts", "score": 9}
+{"text": "No one sees you. Your muscles do.", "step": "Deadlift every day this week.", "topic": "deadlifts", "score": 10}
+{"text": "Every deadlift matters. Start with one.", "step": "Deadlift today.", "topic": "deadlifts", "score": 9}
+{"text": "You\u2019re sore? You pushed past comfort.", "step": "Take a deep breath.", "topic": "sore muscles", "score": 9}
+{"text": "Soreness is a badge of honor.", "step": "Post your progress.", "topic": "sore muscles", "score": 9}
+{"text": "Soreness is temporary. Progress is forever.", "step": "Keep moving.", "topic": "sore muscles", "score": 9}
+{"text": "Soreness means you trained hard.", "step": "Rest one extra minute.", "topic": "sore muscles", "score": 9}
+{"text": "You're not the problem. Your excuses are.", "step": "Delete your gym app's notifications.", "topic": "late night snacks", "score": 9}
+{"text": "You think hard work is overrated?", "step": "Sprint for 30 seconds right now.", "topic": "cardio", "score": 10}
+{"text": "Your mind is a muscle. Train it.", "step": "Practice mindfulness during your workout.", "topic": "small habits", "score": 10}
+{"text": "Your progress is not linear.", "step": "Celebrate small wins today.", "topic": "small habits", "score": 9}
+{"text": "You\u2019re not too busy to sleep. You\u2019re too busy to be tired.", "step": "Dedicate 8 hours to sleep this weekend.", "topic": "sleep", "score": 9}
+{"text": "Sleep is not an option; it\u2019s a requirement.", "step": "Prioritize sleep for one week.", "topic": "sleep", "score": 10}
+{"text": "You\u2019re stronger than your last excuse for a bad night\u2019s sleep.", "step": "Go to bed on time tonight.", "topic": "sleep", "score": 9}
+{"text": "You can\u2019t build muscle without protein. Period.", "step": "Start your day with a protein shake today.", "topic": "protein", "score": 9}
+{"text": "You're not weak because you're sore; you're sore because you're strong.", "step": "Stretch for five minutes after your workout.", "topic": "sore muscles", "score": 9}
+{"text": "You're not sore, you're transforming.", "step": "Measure your progress every week.", "topic": "sore muscles", "score": 9}
+{"text": "Every sore muscle tells a story of effort.", "step": "Write down three things you accomplished today.", "topic": "sore muscles", "score": 10}
+{"text": "Your soreness is proof you pushed yourself.", "step": "Write down three new goals for the week.", "topic": "sore muscles", "score": 9}
+{"text": "Every workout is a step, not a leap.", "step": "Take one step today.", "topic": "staying patient", "score": 9}
+{"text": "You've missed 10 times. Get to 11.", "step": "Do one more set than yesterday.", "topic": "starting again", "score": 9}
+{"text": "You're stronger than you know. Prove it.", "step": "Do 10 extra reps of your hardest exercise.", "topic": "starting again", "score": 9}
+{"text": "You're not lazy; you're just lazying up.", "step": "Write down your workout plan for the week.", "topic": "protein", "score": 9}
+{"text": "Every workout is a vote for how strong you want to be.", "step": "Do one more set than yesterday.", "topic": "protein", "score": 10}
+{"text": "Your effort today decides your progress tomorrow.", "step": "Add one more pound to your lifts.", "topic": "protein", "score": 9}
+{"text": "Blunt truth: You\u2019re scared of failure.", "step": "Face that fear and lift today.", "topic": "the first set", "score": 9}
+{"text": "Surprising number: 80% of New Year\u2019s resolutions fail.", "step": "Don\u2019t be one of them, start now.", "topic": "the first set", "score": 10}
+{"text": "Hard choices: You\u2019d rather binge-watch TV.", "step": "Watch one less episode and train.", "topic": "the first set", "score": 9}
+{"text": "You said you\u2019d start tomorrow.", "step": "Start now, even if it\u2019s just 15 minutes.", "topic": "the first set", "score": 10}
+{"text": "You think skipping leg day is smart?", "step": "Do 10 squats now.", "topic": "leg day", "score": 9}
+{"text": "You're not too tired to train. You're too tired to care.", "step": "Stand up and train.", "topic": "leg day", "score": 9}
+{"text": "You think you can't? Prove yourself wrong.", "step": "Start with 10 minutes of leg exercises.", "topic": "leg day", "score": 9}
+{"text": "The weight doesn\u2019t know your excuses.", "step": "Start lifting.", "topic": "leg day", "score": 10}
+{"text": "The hard days are the ones that count.", "step": "Push through 5 more seconds.", "topic": "late night snacks", "score": 9}
+{"text": "Late-night treats are a pit in your workout gains.", "step": "Replace them with a fruit.", "topic": "late night snacks", "score": 10}
+{"text": "The future you will thank the present you.", "step": "Cut out one late-night snack today.", "topic": "late night snacks", "score": 9}
+{"text": "Your willpower is a muscle.", "step": "Strengthen it now.", "topic": "home workouts", "score": 9}
+{"text": "The bar isn't heavy; your excuses are.", "step": "Lift with intent.", "topic": "home workouts", "score": 10}
+{"text": "No one sees you at home.", "step": "Show up for yourself.", "topic": "home workouts", "score": 9}
+{"text": "Comfort means staying the same. Progress means change.", "step": "Stretch for 5 minutes before resting.", "topic": "starting again", "score": 9}
+{"text": "You're not weak. You're just not challenging yourself.", "step": "Try a new exercise today.", "topic": "starting again", "score": 9}
+{"text": "Excuses don't make progress.", "step": "Do 50 jumping jacks now.", "topic": "small habits", "score": 9}
+{"text": "Comfort food feels good. Progress feels better.", "step": "Cook a healthy meal for yourself today.", "topic": "late night snacks", "score": 9}
+{"text": "Sleep sounds better than training. Your future self disagrees.", "step": "Stay awake a little longer to train today.", "topic": "late night snacks", "score": 10}
+{"text": "Excuses are cheap. Effort is priceless.", "step": "Pay the price today by working out.", "topic": "late night snacks", "score": 10}
+{"text": "Laziness feels like freedom. Discipline feels like power.", "step": "Start your day with a workout.", "topic": "late night snacks", "score": 9}
+{"text": "Excuses are just fear in disguise.", "step": "Face one.", "topic": "consistency", "score": 9}
+{"text": "You're afraid of failure.", "step": "Fail forward today by trying a new challenge.", "topic": "phone scrolling", "score": 9}
+{"text": "You\u2019re either building strength or finding excuses.", "step": "Focus on form over speed.", "topic": "missing a week", "score": 9}
+{"text": "Your excuses are just the lazy version of your goals.", "step": "Set a specific goal for tomorrow.", "topic": "missing a week", "score": 9}
+{"text": "Missing a week? Then find a reason to make it two.", "step": "Choose one new goal today.", "topic": "missing a week", "score": 9}
+{"text": "The gym doesn't know your limits.", "step": "Test your strength with a new exercise.", "topic": "excuses", "score": 9}
+{"text": "You're stronger than yesterday.", "step": "Lift 5 pounds heavier.", "topic": "excuses", "score": 10}
+{"text": "You're not defined by your setbacks.", "step": "Focus on today's efforts.", "topic": "excuses", "score": 9}
+{"text": "You're not your excuses.", "step": "Write down your reasons why.", "topic": "excuses", "score": 10}
+{"text": "People say rest is for the weak. You say screw that.", "step": "Rest for 1 minute between sets.", "topic": "being tired", "score": 9}
+{"text": "You're not lazy. You're busy building.", "step": "Add five pounds to your next workout.", "topic": "sore muscles", "score": 9}
+{"text": "You're not injured. You're transforming.", "step": "Ice your sore muscles for 15 minutes tonight.", "topic": "sore muscles", "score": 9}
+{"text": "You're not weak. You're strong.", "step": "Lift today, even if you don't feel it.", "topic": "sore muscles", "score": 9}
+{"text": "You're not stopping. You're evolving.", "step": "Rest for only 30 seconds between sets.", "topic": "sore muscles", "score": 9}
+{"text": "Every workout is a vote for your future.", "step": "Go for a run today.", "topic": "waking up early to train", "score": 9}
+{"text": "Your body will remember the effort, not the excuses.", "step": "Do a full-body workout today without fail.", "topic": "Indian family food", "score": 10}
+{"text": "You chose rest, but your body didn't.", "step": "Do a 10-minute light cardio.", "topic": "rest days", "score": 9}
+{"text": "Rest days are for recovery, not stagnation.", "step": "Do some stretching.", "topic": "rest days", "score": 9}
+{"text": "Rest is a pause, not an end.", "step": "Do a 10-minute walk.", "topic": "rest days", "score": 10}
+{"text": "You rest, but progress never sleeps.", "step": "Do 10 minutes of core work.", "topic": "rest days", "score": 9}
+{"text": "Every rep is a step forward. Take one.", "step": "Add five more reps.", "topic": "the mirror", "score": 9}
+{"text": "The only mirror you need is yourself.", "step": "Reflect on your goals.", "topic": "the mirror", "score": 10}
+{"text": "You can skip today. Or not. Choose.", "step": "Do a bodyweight workout.", "topic": "the mirror", "score": 9}
+{"text": "You're either lifting or losing. So, choose.", "step": "Choose weights over excuses.", "topic": "phone scrolling", "score": 9}
+{"text": "The only weak day is the one you choose.", "step": "Choose strength over weakness today.", "topic": "phone scrolling", "score": 9}
+{"text": "You can be comfortable or strong. Not both.", "step": "Choose strength and step out of comfort.", "topic": "phone scrolling", "score": 9}
+{"text": "You can't hide from hard work. So, embrace it.", "step": "Embrace the hard work today.", "topic": "phone scrolling", "score": 9}
+{"text": "You're stronger than you think you are. Prove it.", "step": "Do one extra set of your current workout.", "topic": "late night snacks", "score": 9}
+{"text": "You\u2019re either building muscle or making a mess.", "step": "Choose the path of progress today.", "topic": "late night snacks", "score": 10}
+{"text": "A week off? You missed a month's progress.", "step": "Add a 20-minute walk to your routine.", "topic": "missing a week", "score": 9}
+{"text": "Resting is smart, but recovery isn't a reason.", "step": "Schedule a recovery session instead.", "topic": "missing a week", "score": 9}
+{"text": "A week can change everything. Don't let it.", "step": "Create a workout playlist for the next week.", "topic": "missing a week", "score": 10}
+{"text": "You're in control. Use it.", "step": "Plan your workout for tomorrow right now.", "topic": "missing a week", "score": 9}
+{"text": "Push-ups are the language of hard work.", "step": "Speak it today.", "topic": "push-ups", "score": 9}
+{"text": "You're stronger than yesterday's excuse.", "step": "Do the push-ups.", "topic": "push-ups", "score": 10}
+{"text": "You're not starting late. You're starting now.", "step": "Do five push-ups.", "topic": "push-ups", "score": 9}
+{"text": "Push-ups don't care about your story.", "step": "Just do them.", "topic": "push-ups", "score": 10}
+{"text": "You're not lazy; you're just slow. Start sprinting.", "step": "Do a short sprint today.", "topic": "slow progress", "score": 9}
+{"text": "Your only mirror is yourself. Use it.", "step": "Reflect on your workout today.", "topic": "slow progress", "score": 9}
+{"text": "The lazy get left behind.", "step": "Do a bodyweight squat every time you walk by.", "topic": "comparing yourself to others", "score": 9}
+{"text": "Your excuses are older than your goals.", "step": "List your excuses and cross them off.", "topic": "Monday promises", "score": 9}
+{"text": "Habits decide your shape, not Monday mornings.", "step": "Start your routine right after waking.", "topic": "Monday promises", "score": 10}
+{"text": "One more rep beats one more regret.", "step": "Add 5 more reps to your next set.", "topic": "Monday promises", "score": 9}
+{"text": "Motivation comes from action, not the other way around.", "step": "Move your body now.", "topic": "Monday promises", "score": 10}
+{"text": "You see progress where others see stillness.", "step": "Write down one small goal for next week.", "topic": "slow progress", "score": 9}
+{"text": "You wait for inspiration. Inspiration waits for action.", "step": "Do a bodyweight routine without pause.", "topic": "slow progress", "score": 9}
+{"text": "You wait for the perfect day. There is no perfect day.", "step": "Do 5 squats every time you answer a call.", "topic": "slow progress", "score": 9}
+{"text": "You complain about small gains. Celebrate them.", "step": "Do 10 more reps than yesterday.", "topic": "slow progress", "score": 9}
+{"text": "Regret costs more than a tough set.", "step": "Start your workout now.", "topic": "phone scrolling", "score": 9}
+{"text": "You\u2019re stronger than you think, not your phone.", "step": "Delete the app.", "topic": "phone scrolling", "score": 10}
+{"text": "Your fitness journey won\u2019t wait.", "step": "Show up today.", "topic": "phone scrolling", "score": 10}
+{"text": "Comfort isn\u2019t always the best choice.", "step": "Try a new exercise.", "topic": "phone scrolling", "score": 9}
+{"text": "Gym guilt vs. no regrets.", "step": "Hit the gym before work.", "topic": "a long commute", "score": 9}
+{"text": "Your excuses are for you; your results are for others.", "step": "Focus on the journey.", "topic": "a long commute", "score": 10}
+{"text": "What's harder: a 45-minute workout or a lifetime of regret?", "step": "Start the workout.", "topic": "a long commute", "score": 10}
+{"text": "It's not the hours you put in; it's the ones you don't.", "step": "Use them wisely.", "topic": "a long commute", "score": 9}
+{"text": "Squats don't lie. Your effort shows.", "step": "Track your progress this week.", "topic": "squats", "score": 9}
+{"text": "Squatting is a fight. You're never losing.", "step": "Stand up straight after each set.", "topic": "squats", "score": 9}
+{"text": "Every rep is a step forward. Not a step backward.", "step": "Do one extra rep than yesterday.", "topic": "squats", "score": 9}
+{"text": "Laziness is easy. Discipline is hard. Choose.", "step": "Wear your workout clothes to bed.", "topic": "the last rep", "score": 9}
+{"text": "Your why is louder than your voice.", "step": "Repeat your why before you train.", "topic": "the last rep", "score": 10}
+{"text": "Hard work doesn't guarantee results. But no hard work guarantees nothing.", "step": "Push through the last rep.", "topic": "the last rep", "score": 9}
+{"text": "You have an excuse for everything, but not for this.", "step": "Lift today without an excuse.", "topic": "protein", "score": 9}
+{"text": "You can\u2019t blame your past for your present.", "step": "Start making changes today.", "topic": "protein", "score": 9}
+{"text": "You think protein is expensive, but your health is priceless.", "step": "Buy a month's supply of protein today.", "topic": "protein", "score": 10}
+{"text": "You\u2019re not weak, you\u2019re just weak of will.", "step": "Do your workout today.", "topic": "protein", "score": 10}
+{"text": "Tired doesn't mean you can't; it means you can.", "step": "Do a plank.", "topic": "being tired", "score": 9}
+{"text": "Tired beats comfort every time.", "step": "Do a set of 10.", "topic": "being tired", "score": 10}
+{"text": "Tired? Get to the weights anyway.", "step": "Start with a light bar.", "topic": "being tired", "score": 9}
+{"text": "Excuses are for losers.", "step": "List your excuses and beat them.", "topic": "protein", "score": 9}
+{"text": "Rest is earned by effort, not given.", "step": "Do five extra push-ups after each set.", "topic": "missing a week", "score": 9}
+{"text": "The weight is heavy, but your determination is heavier.", "step": "Lift something today, no matter how small.", "topic": "missing a week", "score": 9}
+{"text": "You're not lazy, just lazy of yesterday.", "step": "Plan your workout now.", "topic": "stairs", "score": 9}
+{"text": "You're not weak, just weak of will.", "step": "Make a decision.", "topic": "stairs", "score": 9}
+{"text": "You only regret what you don't do.", "step": "Do something today.", "topic": "stairs", "score": 10}
+{"text": "It's easy to skip. Harder to regret.", "step": "Do a bodyweight workout right now.", "topic": "missing a week", "score": 9}
+{"text": "You can do it, or you can quit.", "step": "Choose one and stick to it.", "topic": "missing a week", "score": 10}
+{"text": "Progress doesn't care about excuses.", "step": "Do 50 jumping lunges.", "topic": "missing a week", "score": 9}
+{"text": "Your excuses are older than you.", "step": "List them and then do the opposite.", "topic": "the treadmill", "score": 9}
+{"text": "Tiredness is an excuse. Energy is a choice.", "step": "Start with a small effort and build.", "topic": "the treadmill", "score": 9}
+{"text": "You're not weak; you're inconsistent.", "step": "Write down your workout plan for the week.", "topic": "training alone", "score": 9}
+{"text": "You can't outrun a bad habit with a good one.", "step": "Focus on one habit to change today.", "topic": "training alone", "score": 9}
+{"text": "Your mind is the only thing that can hold you back.", "step": "Visualize your success before you start.", "topic": "training alone", "score": 10}
+{"text": "You're not failing; you're just learning what doesn't work.", "step": "Try a different exercise you haven't done before.", "topic": "training alone", "score": 9}
+{"text": "Your excuses are just a story.", "step": "Share your real workout today.", "topic": "skipping the gym", "score": 9}
+{"text": "The gym is optional; fitness is not.", "step": "Move your body for 10 minutes.", "topic": "skipping the gym", "score": 9}
+{"text": "Nobody else can push you harder. You can.", "step": "Find the hardest move.", "topic": "training alone", "score": 9}
+{"text": "You're not in a race with others. Race yourself.", "step": "Track your progress.", "topic": "training alone", "score": 10}
+{"text": "Sweat is proof you're not quitting.", "step": "Start moving.", "topic": "training alone", "score": 9}
+{"text": "Comfort is a warm blanket. Progress is a cold shower.", "step": "Take a cold shower and then train.", "topic": "Indian family food", "score": 9}
+{"text": "You can always blame your genes. Or you can blame yourself.", "step": "Own your choices today.", "topic": "Indian family food", "score": 9}
+{"text": "Your stomach rumbles. So does your potential.", "step": "Fuel your body with protein and veggies.", "topic": "Indian family food", "score": 9}
+{"text": "Every meal is a vote. Vote for progress.", "step": "Make a healthy dinner choice today.", "topic": "Indian family food", "score": 9}
+{"text": "You say you're tired. Your muscles say you're strong.", "step": "Do one more rep.", "topic": "a busy work day", "score": 9}
+{"text": "You're not motivated. You're making progress.", "step": "Celebrate your small wins.", "topic": "a busy work day", "score": 9}
+{"text": "You're not skipping. You're showing up.", "step": "Keep showing up, day after day.", "topic": "a busy work day", "score": 10}
+{"text": "Excuses are the sugar of laziness.", "step": "Write down one excuse you won't use today.", "topic": "eating clean at a wedding", "score": 9}
+{"text": "The cake isn't going to change.", "step": "Change what you do today.", "topic": "eating clean at a wedding", "score": 10}
