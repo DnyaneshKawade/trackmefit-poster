@@ -58,10 +58,11 @@ jobs:
           # missing KIND TARGET ARTIFACT...
           missing() { local kind=$1 target=$2; shift 2; [ -z "$stock" ] && target=1; [ "$(have "$kind" "$@")" -lt "$target" ]; }
           studio=no; makers=no; push=no; app=no
-          # Targets: about 3 days of each research Reel and of the app Reel, and 3 days of the 2 carousels a day.
-          for s in muscle diet fat-loss; do if missing "$s" 3 "ready-$s"; then studio=yes; fi; done
-          if missing push 6 ready-push ready-push-2 ready-push-3; then push=yes; makers=yes; fi
-          if missing app 3 ready-app; then app=yes; makers=yes; fi
+          # Targets (app task T-416): a research Reel a day ahead and more. With 2 research slots and 3 subjects, 4 each last about 6 days;
+          # 4 app Reels last 4 days, and 8 carousels last 4 days. A failed try then has days to retry before a slot goes empty.
+          for s in muscle diet fat-loss; do if missing "$s" 4 "ready-$s"; then studio=yes; fi; done
+          if missing push 8 ready-push ready-push-2 ready-push-3; then push=yes; makers=yes; fi
+          if missing app 4 ready-app; then app=yes; makers=yes; fi
           # A limit on tries, so one bad day does not use up every free call.
           ns=$(runs studio.yml '.workflow_runs | length'); nm=$(runs makers.yml '.workflow_runs | length')
           [ "$ns" -ge 8 ] && studio=no
