@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  APP_REF: a19902b1821a160c0b13306e076f1e6f7f89054e
+  APP_REF: 91a2f916c5f37f95890f03c5e0316654624ed574
 
 jobs:
   ask:
@@ -36,11 +36,16 @@ jobs:
           path: app
       - uses: actions/setup-node@v7
         with: { node-version-file: app/.nvmrc, cache: npm, cache-dependency-path: app/package-lock.json }
-      - uses: actions/download-artifact@v4
+      # from_run "ours" takes our own checked story, as a test of the picture and the voice.
+      - if: steps.r.outputs.run != 'ours'
+        uses: actions/download-artifact@v4
         with: { name: story, path: work, run-id: '${{ steps.r.outputs.run }}', github-token: '${{ github.token }}' }
-      - run: cd app && npm ci --no-audit --no-fund > /dev/null && OUT=../work LOOK=film npx vite-node social/studio/study-run.ts again
+      - run: |
+          mkdir -p work && cd app && npm ci --no-audit --no-fund > /dev/null
+          if [ '${{ steps.r.outputs.run }}' = ours ]; then STORY=ours OUT=../work npx vite-node social/studio/study-run.ts lines; fi
+          OUT=../work LOOK=film npx vite-node social/studio/study-run.ts again
       - uses: actions/upload-artifact@v4
-        with: { name: lines, path: work/lines.json, retention-days: 7 }
+        with: { name: lines, path: 'work/*.json', retention-days: 7 }
   voice:
     needs: ask
     runs-on: ubuntu-24.04
@@ -95,7 +100,7 @@ jobs:
           npx playwright install chromium > /dev/null
           command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null)
       - uses: actions/download-artifact@v4
-        with: { name: story, path: out, run-id: '${{ needs.ask.outputs.run }}', github-token: '${{ github.token }}' }
+        with: { name: lines, path: out }
       - uses: actions/download-artifact@v4
         with: { pattern: 'voice-*', merge-multiple: true, path: out }
       - name: Draw the Reel
