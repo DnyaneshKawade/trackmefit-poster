@@ -2,9 +2,25 @@ name: Studio preview
 
 # Makes one study Reel with the new post generator (T-328, T-335). It never posts:
 # no job here has an Instagram, Facebook or database key.
+#
+# Muscle comes first, because its Reel goes out at 7 PM the same day.
+# By itself it makes the next three research Reels (app task T-395). The free AI limits start
+# again at 1:30 PM India time. Each run makes the first subject that has no Reel yet today, so
+# the later runs try again what failed, and end at once when all three are ready.
 on:
+  schedule:
+    - cron: '11 8 * * *' # 1:41 PM India time
+    - cron: '51 8 * * *' # 2:21 PM
+    - cron: '31 9 * * *' # 3:01 PM
+    - cron: '41 11 * * *' # 5:11 PM
+    - cron: '21 12 * * *' # 5:51 PM
+    - cron: '1 13 * * *' # 6:31 PM
   workflow_dispatch:
     inputs:
+      daily:
+        description: 'do what the timer does: make the next Reel that is missing today'
+        type: boolean
+        default: false
       ref:
         description: 'app repo branch to run'
         default: main
@@ -16,12 +32,27 @@ on:
         type: choice
         options: [ai, ours]
         default: ai
+      subject:
+        description: 'what the AI picks a study about '
+        type: choice
+        options: [any, diet, fat-loss, muscle]
+        default: any
       from_run:
         description: 'use the story of this earlier run again (no AI calls)'
         default: ''
       energy:
         description: 'feeling in the voice, 0.7 to 1.2 (empty: as the story was written)'
         default: ''
+      voice:
+        description: 'clone: Chatterbox. auto: Gemini Flash, then Flash-Lite, then the clone. flash, lite: only that one, then the clone'
+        type: choice
+        options: [auto, clone, flash, lite]
+        default: auto
+      look:
+        description: 'film: places, a camera and a feeling for each line. cards: the plain look'
+        type: choice
+        options: [film, cards]
+        default: film
 
 permissions:
   contents: read
@@ -31,12 +62,50 @@ concurrency:
   group: studio
   cancel-in-progress: false
 
+# A run started by the timer has no inputs, so each one has its usual value here.
 env:
-  APP_REF: ${{ inputs.ref }}
+  APP_REF: ${{ inputs.ref || 'main' }}
+  LOOK: ${{ inputs.look || 'film' }}
 
 jobs:
+  # Which subject is next, and which studies and topics were told before.
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      subject: ${{ steps.next.outputs.subject }}
+      told: ${{ steps.next.outputs.told }}
+    steps:
+      - id: next
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DAILY: ${{ github.event_name == 'schedule' || inputs.daily }}
+          ASKED: ${{ inputs.subject }}
+        run: |
+          set -euo pipefail
+          # Anyone can send a pull request from a copy of this repository, so only runs of its own main branch count.
+          list="repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100"
+          {
+            echo 'told<<END'
+            gh api --paginate "$list" --jq '.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id) | .name | select(test("^told-[0-9]+-[a-z0-9-]*$"))' | sort -u
+            echo END
+          } >> "$GITHUB_OUTPUT"
+          if [ "$DAILY" != true ]; then
+            [ "$ASKED" = any ] || echo "subject=$ASKED" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          since="$(date -u +%F)T08:00:00Z"
+          for s in muscle diet fat-loss; do
+            n=$(gh api "$list&name=ready-$s" --jq "[.artifacts[] | select(.workflow_run.head_branch == \"main\" and .workflow_run.head_repository_id == .workflow_run.repository_id) | select(.created_at > \"$since\")] | length")
+            if [ "$n" = 0 ]; then echo "next: $s"; echo "subject=$s" >> "$GITHUB_OUTPUT"; exit 0; fi
+          done
+          echo 'all three Reels are ready'
+
   story:
-    if: inputs.from_run == ''
+    needs: plan
+    if: ${{ inputs.from_run == '' && (!(github.event_name == 'schedule' || inputs.daily) || needs.plan.outputs.subject != '') }}
+    outputs:
+      told: ${{ steps.write.outputs.told }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -52,19 +121,67 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund > /dev/null
       - name: Pick a study and write the story
+        id: write
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           STUDY: ${{ inputs.study }}
-          STORY: ${{ inputs.story }}
+          SUBJECT: ${{ needs.plan.outputs.subject }}
+          TOLD: ${{ needs.plan.outputs.told }}
+          # Each run starts from other topics, so a new try does not meet the same studies.
+          ROUND: ${{ github.run_number }}
+          STORY: ${{ inputs.story || 'ai' }}
           OUT: out
-        run: npx vite-node social/studio/study-run.ts lines
+        run: |
+          npx vite-node social/studio/study-run.ts lines
+          # Only an AI story that passed, with its caption, leaves this name.
+          if [ -f out/told.txt ]; then echo "told=$(head -c 120 out/told.txt | tr -cd 'a-z0-9-')" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/upload-artifact@v4
-        with: { name: story, path: out/, retention-days: 3 }
+        with: { name: story, path: out/, retention-days: 14 }
+      # A daily run without a passed story stops here, and a later one tries again.
+      - if: ${{ (github.event_name == 'schedule' || inputs.daily) && steps.write.outputs.told == '' }}
+        run: echo '::error::no AI story passed'; exit 1
+
+  # Gemini reads the whole Reel in one call (app task T-390). If it can't, the clone below speaks.
+  speak:
+    needs: story
+    if: ${{ !cancelled() && inputs.voice != 'clone' && (needs.story.result == 'success' || inputs.from_run != '') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      done: ${{ steps.say.outputs.done }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: DnyaneshKawade/TrackMeFit
+          ref: ${{ env.APP_REF }}
+          token: ${{ secrets.APP_REPO_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund > /dev/null
+      - uses: actions/download-artifact@v4
+        with:
+          name: story
+          path: out
+          run-id: ${{ inputs.from_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Speak with Gemini
+        id: say
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          VOICE: ${{ inputs.voice || 'auto' }}
+          OUT: out
+          VOICE_DIR: voice
+        run: npx vite-node social/studio/study-voice-run.ts
+      - uses: actions/upload-artifact@v4
+        with: { name: voice-gemini, path: voice/, retention-days: 14 }
 
   voice:
-    needs: story
-    if: ${{ !cancelled() && (needs.story.result == 'success' || inputs.from_run != '') }}
+    needs: [story, speak]
+    if: ${{ !cancelled() && (needs.story.result == 'success' || inputs.from_run != '') && needs.speak.outputs.done != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -105,11 +222,11 @@ jobs:
           python clip/social/studio/voice_clone.py work/lines.json clip voice ${{ matrix.part }} 6 2>&1 | grep -v 'Missing byte'
           test -f voice/stats-${{ matrix.part }}.json
       - uses: actions/upload-artifact@v4
-        with: { name: 'voice-${{ matrix.part }}', path: voice/, retention-days: 3 }
+        with: { name: 'voice-${{ matrix.part }}', path: voice/, retention-days: 14 }
 
   reel:
-    needs: voice
-    if: ${{ !cancelled() && needs.voice.result == 'success' }}
+    needs: [plan, story, speak, voice]
+    if: ${{ !cancelled() && (needs.voice.result == 'success' || needs.speak.outputs.done == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -146,5 +263,24 @@ jobs:
           name: reel
           path: |
             out/reel.mp4
+            out/cover.jpg
             out/*.json
-          retention-days: 7
+          retention-days: 14
+      # Offers the Reel to the poster, for the next day. The poster looks for these names.
+      - id: offer
+        if: ${{ (github.event_name == 'schedule' || inputs.daily) && needs.story.outputs.told != '' }}
+        run: test -f out/post.json
+      - if: ${{ steps.offer.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ready-${{ needs.plan.outputs.subject }}
+          path: |
+            out/reel.mp4
+            out/cover.jpg
+            out/post.json
+          if-no-files-found: error
+          retention-days: 14
+      # Tells later runs which study and topic this was.
+      - if: ${{ steps.offer.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with: { name: '${{ needs.story.outputs.told }}', path: out/told.txt, retention-days: 90 }

@@ -1,0 +1,226 @@
+name: Daily makers
+
+# The tool writes, checks and makes the next day's motivation carousels and app Reel (T-369). It never posts:
+# no job here has an Instagram, Facebook or database key. social.yml posts what it finds as ready-push and ready-app.
+on:
+  schedule:
+    # 15:33 IST, between the research Reel runs, because all share the same free AI limits.
+    # The later ones try again when GitHub's timer was missed or no post passed. They do nothing when posts are there.
+    - cron: '3 10 * * *'
+    - cron: '43 10 * * *'
+    - cron: '23 11 * * *'
+    - cron: '13 14 * * *'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'app repo branch to run'
+        default: main
+      day:
+        description: 'the day to make, as 2027-01-31 (empty: tomorrow)'
+        default: ''
+      what:
+        description: 'what to make'
+        type: choice
+        options: [both, push, app]
+        default: both
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: makers
+  cancel-in-progress: false
+
+env:
+  APP_REF: ${{ inputs.ref || 'main' }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      day: ${{ steps.plan.outputs.day }}
+      push: ${{ steps.plan.outputs.push }}
+      app: ${{ steps.plan.outputs.app }}
+    steps:
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DAY: ${{ inputs.day }}
+          WHAT: ${{ inputs.what || 'both' }}
+          BY: ${{ github.event_name }}
+        run: |
+          echo "day=${DAY:-$(TZ=Asia/Kolkata date -d tomorrow +%F)}" >> "$GITHUB_OUTPUT"
+          today=$(TZ=Asia/Kolkata date +%F)
+          for kind in push app; do
+            want=yes
+            case "$WHAT" in both|"$kind") ;; *) want=no ;; esac
+            # A later timer does nothing when an earlier one already made a post.
+            if [ "$BY" = schedule ]; then
+              made=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=ready-$kind&per_page=20" --jq '.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "main") | .created_at' | while read -r t; do TZ=Asia/Kolkata date -d "$t" +%F; done | grep -c "^$today$" || true)
+              [ "$made" -gt 0 ] && want=no
+            fi
+            echo "$kind=$want" | tee -a "$GITHUB_OUTPUT"
+          done
+
+  push:
+    needs: plan
+    if: needs.plan.outputs.push == 'yes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: DnyaneshKawade/TrackMeFit
+          ref: ${{ env.APP_REF }}
+          token: ${{ secrets.APP_REPO_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund > /dev/null
+      - run: npx playwright install chromium > /dev/null
+      - name: Write, check and draw three carousels
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          DAY: ${{ needs.plan.outputs.day }}
+          ALL: '1'
+          OUT: out
+        run: npx vite-node social/studio/push-run.ts
+      # A folder has a post.json only when its post passed every check.
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('out/1/post.json') != ''
+        with: { name: ready-push, path: out/1/, retention-days: 30 }
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('out/2/post.json') != ''
+        with: { name: ready-push-2, path: out/2/, retention-days: 30 }
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('out/3/post.json') != ''
+        with: { name: ready-push-3, path: out/3/, retention-days: 30 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: push-report, path: out/report.json, retention-days: 30 }
+
+  script:
+    # After the carousels, so the two never ask the AI at the same moment.
+    needs: [plan, push]
+    if: always() && needs.plan.outputs.app == 'yes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    outputs:
+      passed: ${{ steps.passed.outputs.passed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: DnyaneshKawade/TrackMeFit
+          ref: ${{ env.APP_REF }}
+          token: ${{ secrets.APP_REPO_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund > /dev/null
+      - run: npx playwright install chromium > /dev/null
+      - name: Write and check the app Reel's script
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          DAY: ${{ needs.plan.outputs.day }}
+          ONLY: learn
+          OUT: written
+        run: npx vite-node social/studio/tale-write-run.ts
+      - id: passed
+        run: |
+          [ -f written/learn/story.json ] && echo "passed=yes" >> "$GITHUB_OUTPUT" || echo "No script passed every check, so there is no app Reel."
+      - name: The lines to speak
+        if: steps.passed.outputs.passed == 'yes'
+        env: { STORY: written/learn/story.json, OUT: story }
+        run: npx vite-node social/studio/tale-run.ts lines && cp written/learn/story.json story/
+      - uses: actions/upload-artifact@v4
+        if: steps.passed.outputs.passed == 'yes'
+        with: { name: app-story, path: story/, retention-days: 7 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: app-report, path: written/report.json, retention-days: 30 }
+
+  voice:
+    needs: script
+    if: always() && needs.script.outputs.passed == 'yes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      max-parallel: 6
+      matrix:
+        part: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: app-story, path: work }
+      # The voice sample stays in the private app repo. It is never put in an artifact here.
+      - uses: actions/checkout@v7
+        with:
+          repository: DnyaneshKawade/TrackMeFit
+          ref: ${{ env.APP_REF }}
+          token: ${{ secrets.APP_REPO_TOKEN }}
+          persist-credentials: false
+          sparse-checkout: |
+            social/brand/voice
+            social/studio
+          path: clip
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - name: Install
+        run: |
+          pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q chatterbox-tts==0.1.7 soundfile "setuptools<81" demucs==4.0.1
+      - name: Speak
+        # Six readings of each line; the liveliest is kept.
+        env: { TAKES: 6 }
+        run: |
+          python clip/social/studio/voice_clone.py work/lines.json clip voice ${{ matrix.part }} 6 2>&1 | grep -v 'Missing byte'
+          test -f voice/stats-${{ matrix.part }}.json
+      - uses: actions/upload-artifact@v4
+        with: { name: 'app-voice-${{ matrix.part }}', path: voice/, retention-days: 3 }
+
+  reel:
+    needs: [plan, voice]
+    if: always() && needs.voice.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: DnyaneshKawade/TrackMeFit
+          ref: ${{ env.APP_REF }}
+          token: ${{ secrets.APP_REPO_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund > /dev/null
+      - name: Get the browser and ffmpeg
+        run: |
+          npx playwright install chromium > /dev/null
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null)
+      - uses: actions/download-artifact@v4
+        with: { name: app-story, path: out }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'app-voice-*', merge-multiple: true, path: out }
+      - name: Draw the Reel
+        env: { STORY: out/story.json, OUT: out }
+        run: npx vite-node social/studio/tale-run.ts draw
+      # post.json is there only when the finished video passed its checks too.
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('out/post.json') != ''
+        with:
+          name: ready-app
+          path: |
+            out/reel.mp4
+            out/cover.jpg
+            out/post.json
+            out/stats-*.json
+          retention-days: 30
