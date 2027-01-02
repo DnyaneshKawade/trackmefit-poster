@@ -224,3 +224,17 @@ jobs:
             out/post.json
             out/stats-*.json
           retention-days: 30
+
+  # GitHub does not start "Keep making" when a run that it started itself ends. So this run starts it, to make what is
+  # still missing today (app task T-407). Keep making has its own daily limits on tries and hours, so this never loops.
+  wake:
+    needs: [plan, push, script, voice, reel]
+    if: ${{ always() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/keep-making.yml/dispatches" -f ref=main -f "inputs[after]=$GITHUB_RUN_ID"

@@ -71,41 +71,62 @@ jobs:
   # Which subject is next, and which studies and topics were told before.
   plan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 8
     outputs:
       subject: ${{ steps.next.outputs.subject }}
-      told: ${{ steps.next.outputs.told }}
+      told: ${{ steps.list.outputs.told }}
+      failed: ${{ steps.list.outputs.failed }}
+      missing: ${{ steps.list.outputs.missing }}
     steps:
-      - id: next
+      - id: list
         env:
           GH_TOKEN: ${{ github.token }}
-          DAILY: ${{ github.event_name == 'schedule' || inputs.daily }}
-          ASKED: ${{ inputs.subject }}
         run: |
           set -euo pipefail
           # Anyone can send a pull request from a copy of this repository, so only runs of its own main branch count.
           list="repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100"
-          {
-            echo 'told<<END'
-            gh api --paginate "$list" --jq '.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id) | .name | select(test("^told-[0-9]+-[a-z0-9-]*$"))' | sort -u
-            echo END
-          } >> "$GITHUB_OUTPUT"
+          own='select(.expired | not) | select(.workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)'
+          # The free AI limits start again at 1:30 PM India time, so a day's work starts then (08:00 UTC).
+          since="$(date -u +%F)T08:00:00Z"
+          { echo 'told<<END'; gh api --paginate "$list" --jq ".artifacts[] | $own | .name | select(test(\"^told-[0-9]+-[a-z0-9-]*$\"))" | sort -u; echo END; } >> "$GITHUB_OUTPUT"
+          # Today's failed tries, such as failed-muscle-31268995 (app task T-407). Their studies are not tried again today.
+          { echo 'failed<<END'; gh api --paginate "$list" --jq ".artifacts[] | $own | select(.created_at > \"$since\") | .name | select(test(\"^failed-[a-z0-9-]*$\"))"; echo END; } >> "$GITHUB_OUTPUT"
+          missing=""
+          for s in muscle diet fat-loss; do
+            n=$(gh api "$list&name=ready-$s" --jq "[.artifacts[] | $own | select(.created_at > \"$since\")] | length")
+            [ "$n" = 0 ] && missing="$missing $s"
+          done
+          echo "missing:${missing:- none}"
+          echo "missing=$missing" >> "$GITHUB_OUTPUT"
+      # Of the subjects still missing, the one that failed least often today, so one hard subject never blocks the other two.
+      - uses: actions/checkout@v7
+        if: github.event_name == 'schedule' || inputs.daily
+        with:
+          repository: DnyaneshKawade/TrackMeFit
+          ref: ${{ env.APP_REF }}
+          token: ${{ secrets.APP_REPO_TOKEN }}
+          persist-credentials: false
+          sparse-checkout: social
+      - id: next
+        env:
+          DAILY: ${{ github.event_name == 'schedule' || inputs.daily }}
+          ASKED: ${{ inputs.subject }}
+          ORDER: muscle diet fat-loss
+          MISSING: ${{ steps.list.outputs.missing }}
+          FAILED: ${{ steps.list.outputs.failed }}
+        run: |
           if [ "$DAILY" != true ]; then
             [ "$ASKED" = any ] || echo "subject=$ASKED" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          since="$(date -u +%F)T08:00:00Z"
-          for s in muscle diet fat-loss; do
-            n=$(gh api "$list&name=ready-$s" --jq "[.artifacts[] | select(.workflow_run.head_branch == \"main\" and .workflow_run.head_repository_id == .workflow_run.repository_id) | select(.created_at > \"$since\")] | length")
-            if [ "$n" = 0 ]; then echo "next: $s"; echo "subject=$s" >> "$GITHUB_OUTPUT"; exit 0; fi
-          done
-          echo 'all three Reels are ready'
+          npx --yes vite-node@2 social/studio/next-run.ts
 
   story:
     needs: plan
     if: ${{ inputs.from_run == '' && (!(github.event_name == 'schedule' || inputs.daily) || needs.plan.outputs.subject != '') }}
     outputs:
       told: ${{ steps.write.outputs.told }}
+      subject: ${{ steps.write.outputs.subject }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -128,6 +149,7 @@ jobs:
           STUDY: ${{ inputs.study }}
           SUBJECT: ${{ needs.plan.outputs.subject }}
           TOLD: ${{ needs.plan.outputs.told }}
+          FAILED: ${{ needs.plan.outputs.failed }}
           # Each run starts from other topics, so a new try does not meet the same studies.
           ROUND: ${{ github.run_number }}
           STORY: ${{ inputs.story || 'ai' }}
@@ -136,8 +158,15 @@ jobs:
           npx vite-node social/studio/study-run.ts lines
           # Only an AI story that passed, with its caption, leaves this name.
           if [ -f out/told.txt ]; then echo "told=$(head -c 120 out/told.txt | tr -cd 'a-z0-9-')" >> "$GITHUB_OUTPUT"; fi
+          # The daily subject the passed story fills, and the studies that failed (app task T-407).
+          if [ -f out/subject.txt ]; then echo "subject=$(head -c 40 out/subject.txt | tr -cd 'a-z0-9-')" >> "$GITHUB_OUTPUT"; fi
+          if [ -f out/failed.txt ]; then echo "failed=$(head -c 200 out/failed.txt | tr -cd 'a-z0-9-')" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/upload-artifact@v4
         with: { name: story, path: out/, retention-days: 14 }
+      # Only the name counts. It lives one day, as each day starts fresh.
+      - if: ${{ steps.write.outputs.failed != '' }}
+        uses: actions/upload-artifact@v4
+        with: { name: '${{ steps.write.outputs.failed }}', path: out/failed.txt, retention-days: 1 }
       # A daily run without a passed story stops here, and a later one tries again.
       - if: ${{ (github.event_name == 'schedule' || inputs.daily) && steps.write.outputs.told == '' }}
         run: echo '::error::no AI story passed'; exit 1
@@ -267,13 +296,21 @@ jobs:
             out/*.json
           retention-days: 14
       # Offers the Reel to the poster, for the next day. The poster looks for these names.
+      # A run started by hand counts too, when it is an AI story on main in the film look and its subject still has no Reel
+      # today (app task T-407). A run for one asked-for study does not, as that study may have a Reel already.
       - id: offer
-        if: ${{ (github.event_name == 'schedule' || inputs.daily) && needs.story.outputs.told != '' }}
-        run: test -f out/post.json
+        if: ${{ needs.story.outputs.told != '' && ((github.event_name == 'schedule' || inputs.daily) || (inputs.story == 'ai' && inputs.from_run == '' && inputs.study == '' && env.APP_REF == 'main' && env.LOOK == 'film')) }}
+        env:
+          SUBJECT: ${{ needs.plan.outputs.subject || needs.story.outputs.subject }}
+          MISSING: ${{ needs.plan.outputs.missing }}
+        run: |
+          test -f out/post.json || { echo "::error::the finished Reel did not pass its checks"; exit 1; }
+          if [ -z "$SUBJECT" ] || [[ " $MISSING " != *" $SUBJECT "* ]]; then echo "::notice::'$SUBJECT' already has a Reel today, or is not a daily subject, so this one is not offered"; exit 1; fi
+          echo "subject=$SUBJECT" >> "$GITHUB_OUTPUT"
       - if: ${{ steps.offer.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with:
-          name: ready-${{ needs.plan.outputs.subject }}
+          name: ready-${{ steps.offer.outputs.subject }}
           path: |
             out/reel.mp4
             out/cover.jpg
@@ -284,3 +321,17 @@ jobs:
       - if: ${{ steps.offer.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with: { name: '${{ needs.story.outputs.told }}', path: out/told.txt, retention-days: 90 }
+
+  # GitHub does not start "Keep making" when a run that it started itself ends. So this run starts it, to make what is
+  # still missing today (app task T-407). Keep making has its own daily limits on tries and hours, so this never loops.
+  wake:
+    needs: [plan, story, speak, voice, reel]
+    if: ${{ always() && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.daily) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/keep-making.yml/dispatches" -f ref=main -f "inputs[after]=$GITHUB_RUN_ID"
