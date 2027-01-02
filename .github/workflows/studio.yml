@@ -16,6 +16,11 @@ on:
         type: choice
         options: [ai, ours]
         default: ai
+      subject:
+        description: 'what the AI picks a study about '
+        type: choice
+        options: [any, diet, fat-loss, muscle]
+        default: any
       from_run:
         description: 'use the story of this earlier run again (no AI calls)'
         default: ''
@@ -25,13 +30,13 @@ on:
       voice:
         description: 'clone: Chatterbox. auto: Gemini Flash, then Flash-Lite, then the clone. flash, lite: only that one, then the clone'
         type: choice
-        options: [clone, auto, flash, lite]
-        default: clone
+        options: [auto, clone, flash, lite]
+        default: auto
       look:
         description: 'film: places, a camera and a feeling for each line. cards: the plain look'
         type: choice
-        options: [cards, film]
-        default: cards
+        options: [film, cards]
+        default: film
 
 permissions:
   contents: read
@@ -67,6 +72,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           STUDY: ${{ inputs.study }}
+          SUBJECT: ${{ inputs.subject != 'any' && inputs.subject || '' }}
           STORY: ${{ inputs.story }}
           OUT: out
         run: npx vite-node social/studio/study-run.ts lines
