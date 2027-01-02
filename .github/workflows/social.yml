@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'check (the Page key, nothing posts), preview (draw only), post or engage'
+        description: 'check (the Page key, nothing posts), preview (draw only), dry (the new flow: show the next post, send nothing), post or engage'
         default: preview
       format:
         description: 'optional, for a one-off test post: motivate, meme or fact'
@@ -31,6 +31,9 @@ on:
         default: ''
       slot:
         description: 'optional: post for this slot now (early, quiz, tea, wod, meme, late...); a slot never posts twice a day'
+        default: ''
+      now:
+        description: 'optional, for dry: pretend it is this time, such as 2027-01-03T07:00:00+05:30'
         default: ''
 
 concurrency:
@@ -53,9 +56,15 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      actions: read # to fetch the posts that were made ahead of time
       issues: write
-    timeout-minutes: 25
+    # The new flow starts up to 90 minutes early and waits for the exact time.
+    timeout-minutes: 130
     env:
+      # New flow (T-332): the list of approved posts, and a key that can only read this repository.
+      QUEUE: https://api.github.com/repos/${{ github.repository }}/contents/queue/trackmefit.json
+      GITHUB_TOKEN: ${{ github.token }}
+      NOW: ${{ github.event.inputs.now }}
       META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
       SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -110,17 +119,32 @@ jobs:
         run: npm ci --no-audit --no-fund > /dev/null
       - name: Is a post due now?
         id: due
-        if: steps.plan.outputs.mode == 'post'
-        run: npx vite-node social/run.ts due
+        if: steps.plan.outputs.mode == 'post' || steps.plan.outputs.mode == 'dry'
+        run: npx vite-node social/run.ts ${{ steps.plan.outputs.mode == 'dry' && 'dry' || 'due' }}
+      # The new flow sends a post that was made, checked and named ahead of time. It draws nothing here.
+      - name: Get the approved post (new flow)
+        if: steps.due.outputs.flow == 'new' && steps.due.outputs.due == 'yes'
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ steps.due.outputs.artifact }}
+          run-id: ${{ steps.due.outputs.run }}
+          github-token: ${{ github.token }}
+          path: ready
+      - name: Post at its time (new flow)
+        if: steps.due.outputs.flow == 'new' && steps.due.outputs.due == 'yes'
+        env: { READY: ready }
+        run: |
+          command -v ffmpeg > /dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg > /dev/null)
+          npx vite-node social/run.ts ${{ steps.plan.outputs.mode }}
       - name: Browser and the test app (to draw posts and record reels)
-        if: (steps.plan.outputs.mode == 'post' && steps.due.outputs.due == 'yes') || steps.plan.outputs.mode == 'preview'
+        if: (steps.plan.outputs.mode == 'post' && steps.due.outputs.due == 'yes' && steps.due.outputs.flow != 'new') || steps.plan.outputs.mode == 'preview'
         run: |
           npx playwright install --with-deps chromium > /dev/null
           sudo apt-get install -y --no-install-recommends ffmpeg > /dev/null
           npx vite --config e2e/vite.config.ts --port 5390 > /tmp/app.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://localhost:5390 > /dev/null && exit 0; sleep 2; done; echo "The test app did not start."; exit 1
       - name: Post
-        if: steps.plan.outputs.mode == 'post' && steps.due.outputs.due == 'yes'
+        if: steps.plan.outputs.mode == 'post' && steps.due.outputs.due == 'yes' && steps.due.outputs.flow != 'new'
         run: npx vite-node social/run.ts post
       - name: Read numbers and answer comments
       # Temporarily paused to reduce Meta API load during 4/2207051 throttling
