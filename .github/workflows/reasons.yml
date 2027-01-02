@@ -1,0 +1,49 @@
+name: Reel failure report
+# Once a week: why the research Reel tries failed, counted by step (app task T-415). It opens or updates one issue.
+# It reads only the logs of past runs and makes no AI call.
+on:
+  schedule:
+    - cron: '30 3 * * 1' # Monday 9:00 AM India time, when GitHub's timer fires
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+jobs:
+  report:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: DnyaneshKawade/TrackMeFit
+          ref: main
+          token: ${{ secrets.APP_REPO_TOKEN }}
+          persist-credentials: false
+          sparse-checkout: social
+      - name: The last 7 days of Studio logs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          since="$(date -u -d '7 days ago' +%FT%TZ)"
+          own='select((.expired | not) and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)'
+          mkdir -p runs
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=story&per_page=100" --jq ".artifacts[] | $own | select(.created_at > \"$since\") | .id"); do
+            mkdir -p "runs/$id"
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "runs/$id.zip" && unzip -qo "runs/$id.zip" how.json -d "runs/$id" || true
+          done
+          npx --yes tsx@4 social/studio/reasons-run.ts runs > report.md
+          cat report.md
+      - name: Open or update the weekly issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          title="Weekly Reel failure report"
+          body="$(printf 'Why research Reel tries failed in the last 7 days, by step. The next fix should go where most fail.\n\n%s\n\nMade by the Reel failure report workflow.' "$(cat report.md)")"
+          num=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" --jq ".[] | select(.title == \"$title\") | .number" | head -1)
+          if [ -n "$num" ]; then gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$num" -f body="$body" --jq .number
+          else gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$title" -f body="$body" -f 'assignees[]=DnyaneshKawade' --jq .number; fi
