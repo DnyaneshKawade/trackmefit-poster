@@ -138,7 +138,8 @@ jobs:
             [ "$ASKED" = any ] || echo "subject=$ASKED" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          npx --yes vite-node@2 social/studio/next-run.ts
+          # tsx, as vite-node would read the app's vite.config.ts, whose files this small checkout leaves out.
+          npx --yes tsx@4 social/studio/next-run.ts
 
   story:
     needs: plan
