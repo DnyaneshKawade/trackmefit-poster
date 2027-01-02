@@ -8,7 +8,12 @@ on:
     workflows: [Social, Studio preview, Daily makers]
     types: [completed]
     branches: [main]
+  # Each maker run also starts this when it ends (app task T-407), because GitHub does not do it for runs it started.
   workflow_dispatch:
+    inputs:
+      after:
+        description: 'the run that just ended, which does not count as at work'
+        default: ''
 
 permissions:
   actions: write
@@ -26,6 +31,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: repos/${{ github.repository }}
+          AFTER: ${{ inputs.after }}
         run: |
           # The free AI limits start again at 1:30 PM India time. Nothing is made before that, or late at night.
           now=$(TZ=Asia/Kolkata date +%H%M); today=$(TZ=Asia/Kolkata date +%F)
@@ -34,14 +40,28 @@ jobs:
           runs() { gh api "$REPO/actions/workflows/$1/runs?branch=main&created=>=$since&per_page=50" --jq "$2"; }
           # The makers share the same AI limits, so only one works at a time.
           for w in studio.yml makers.yml; do
-            busy=$(runs "$w" '[.workflow_runs[] | select(.status != "completed")] | length')
+            busy=$(runs "$w" "[.workflow_runs[] | select(.status != \"completed\" and (.id | tostring) != \"$AFTER\")] | length")
             if [ "$busy" -gt 0 ]; then echo "$w is at work"; exit 0; fi
           done
-          missing() { [ "$(gh api "$REPO/actions/artifacts?name=ready-$1&per_page=20" --jq "[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == \"main\" and .created_at >= \"$since\")] | length")" -eq 0 ]; }
+          # The makers keep a reserve of checked posts, so a bad AI day leaves no gap (app task T-410). The poster counts the
+          # unused ones in the artifact "stock". A kind is missing when its unused posts, and those made since that count,
+          # are under its target. With no count yet, one made today is enough, as before.
+          sid=$(gh api "$REPO/actions/artifacts?name=stock&per_page=20" --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)][0] | "\(.id) \(.created_at)"' || true)
+          stock=""; counted="$since"
+          if [ -n "$sid" ] && [ "${sid%% *}" != null ]; then
+            rm -rf stock && gh api "$REPO/actions/artifacts/${sid%% *}/zip" > stock.zip && unzip -qo stock.zip -d stock && stock=$(tr -cd 'a-z0-9.-' < stock/stock.txt) && counted=${sid#* }
+          fi
+          echo "stock: ${stock:-not counted yet}"
+          made() { for n in "$@"; do gh api "$REPO/actions/artifacts?name=$n&per_page=30" --jq "[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == \"main\" and .workflow_run.head_repository_id == .workflow_run.repository_id and .created_at >= \"$counted\")] | length"; done | awk '{ s += $1 } END { print s + 0 }'; }
+          # have KIND ARTIFACT...: the unused posts of a kind, and those made since the count.
+          have() { local kind=$1; shift; local left; left=$(echo "$stock" | tr '.' '\n' | awk -v k="$kind" 'p { print; exit } $0 == k { p = 1 }'); echo $(( ${left:-0} + $(made "$@") )); }
+          # missing KIND TARGET ARTIFACT...
+          missing() { local kind=$1 target=$2; shift 2; [ -z "$stock" ] && target=1; [ "$(have "$kind" "$@")" -lt "$target" ]; }
           studio=no; makers=no; push=no; app=no
-          for s in muscle diet fat-loss; do if missing "$s"; then studio=yes; fi; done
-          if missing push; then push=yes; makers=yes; fi
-          if missing app; then app=yes; makers=yes; fi
+          # Targets: about 3 days of each research Reel and of the app Reel, and 3 days of the 2 carousels a day.
+          for s in muscle diet fat-loss; do if missing "$s" 3 "ready-$s"; then studio=yes; fi; done
+          if missing push 6 ready-push ready-push-2 ready-push-3; then push=yes; makers=yes; fi
+          if missing app 3 ready-app; then app=yes; makers=yes; fi
           # A limit on tries, so one bad day does not use up every free call.
           ns=$(runs studio.yml '.workflow_runs | length'); nm=$(runs makers.yml '.workflow_runs | length')
           [ "$ns" -ge 8 ] && studio=no

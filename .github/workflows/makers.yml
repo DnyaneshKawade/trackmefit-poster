@@ -43,7 +43,18 @@ jobs:
       day: ${{ steps.plan.outputs.day }}
       push: ${{ steps.plan.outputs.push }}
       app: ${{ steps.plan.outputs.app }}
+      full: ${{ steps.full.outputs.full }}
     steps:
+      # Models that today's runs found used up, so these runs skip them (app task T-409).
+      - id: full
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AI_KEYS: ${{ secrets.GEMINI_API_KEY }}${{ secrets.GROQ_API_KEY }}
+        run: |
+          since="$(date -u +%F)T08:00:00Z"
+          # A used-up list counts only for the keys that found it, so new keys start fresh.
+          tag="$(printf %s "$AI_KEYS" | sha256sum | cut -c1-8)"
+          { echo 'full<<END'; gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq ".artifacts[] | select((.expired | not) and .workflow_run.head_branch == \"main\" and .workflow_run.head_repository_id == .workflow_run.repository_id) | select(.created_at > \"$since\") | .name | select(test(\"^full-.*__k$tag$\"))"; echo END; } >> "$GITHUB_OUTPUT"
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
@@ -89,7 +100,17 @@ jobs:
           DAY: ${{ needs.plan.outputs.day }}
           ALL: '1'
           OUT: out
+          AI_FULL: ${{ needs.plan.outputs.full }}
         run: npx vite-node social/studio/push-run.ts
+      # The models this run found used up, so later runs today skip them (app task T-409). Only the name counts.
+      - id: full-push
+        if: always()
+        env:
+          AI_KEYS: ${{ secrets.GEMINI_API_KEY }}${{ secrets.GROQ_API_KEY }}
+        run: tag="$(printf %s "$AI_KEYS" | sha256sum | cut -c1-8)"; if [ -f out/full.txt ]; then echo "name=$(head -c 250 out/full.txt | tr -cd 'a-z0-9._-')__k$tag" >> "$GITHUB_OUTPUT"; fi
+      - if: ${{ always() && steps.full-push.outputs.name != '' }}
+        uses: actions/upload-artifact@v4
+        with: { name: '${{ steps.full-push.outputs.name }}', path: out/full.txt, retention-days: 1 }
       # A folder has a post.json only when its post passed every check.
       - uses: actions/upload-artifact@v4
         if: hashFiles('out/1/post.json') != ''
@@ -125,6 +146,14 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund > /dev/null
       - run: npx playwright install chromium > /dev/null
+      # Words already spelled in Hindi letters by earlier runs, so the AI is not asked again (app task T-409).
+      - name: The saved spellings
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p spell
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=spellings&per_page=20" --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].id // empty')
+          if [ -n "$id" ]; then gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > spell.zip && unzip -qo spell.zip -d spell && echo "$(jq length spell/spellings.json) saved spellings"; else echo "no saved spellings yet"; fi
       - name: Write and check the app Reel's script
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -132,7 +161,23 @@ jobs:
           DAY: ${{ needs.plan.outputs.day }}
           ONLY: learn
           OUT: written
+          AI_FULL: ${{ needs.plan.outputs.full }}
+          SPELLINGS: spell/spellings.json
         run: npx vite-node social/studio/tale-write-run.ts
+      # Only runs of main save the list, so a test branch never changes it.
+      - if: ${{ always() && github.ref == 'refs/heads/main' && hashFiles('spell/spellings.json') != '' }}
+        uses: actions/upload-artifact@v4
+        # The spellings and, from the Studio, the study cards (app task T-414), kept together.
+        with: { name: spellings, path: spell/, retention-days: 90, overwrite: true }
+      # The models this run found used up, so later runs today skip them (app task T-409). Only the name counts.
+      - id: full-script
+        if: always()
+        env:
+          AI_KEYS: ${{ secrets.GEMINI_API_KEY }}${{ secrets.GROQ_API_KEY }}
+        run: tag="$(printf %s "$AI_KEYS" | sha256sum | cut -c1-8)"; if [ -f written/full.txt ]; then echo "name=$(head -c 250 written/full.txt | tr -cd 'a-z0-9._-')__k$tag" >> "$GITHUB_OUTPUT"; fi
+      - if: ${{ always() && steps.full-script.outputs.name != '' }}
+        uses: actions/upload-artifact@v4
+        with: { name: '${{ steps.full-script.outputs.name }}', path: written/full.txt, retention-days: 1 }
       - id: passed
         run: |
           [ -f written/learn/story.json ] && echo "passed=yes" >> "$GITHUB_OUTPUT" || echo "No script passed every check, so there is no app Reel."
@@ -224,3 +269,17 @@ jobs:
             out/post.json
             out/stats-*.json
           retention-days: 30
+
+  # GitHub does not start "Keep making" when a run that it started itself ends. So this run starts it, to make what is
+  # still missing today (app task T-407). Keep making has its own daily limits on tries and hours, so this never loops.
+  wake:
+    needs: [plan, push, script, voice, reel]
+    if: ${{ always() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/keep-making.yml/dispatches" -f ref=main -f "inputs[after]=$GITHUB_RUN_ID"

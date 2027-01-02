@@ -121,6 +121,10 @@ jobs:
         id: due
         if: steps.plan.outputs.mode == 'post' || steps.plan.outputs.mode == 'dry'
         run: npx vite-node social/run.ts ${{ steps.plan.outputs.mode == 'dry' && 'dry' || 'due' }}
+      # How many checked posts of each kind are left, for the makers' reserve (app task T-410). No key or post is in it.
+      - if: always() && hashFiles('stock.txt') != '' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with: { name: stock, path: stock.txt, retention-days: 3 }
       # The new flow sends a post that was made, checked and named ahead of time. It draws nothing here.
       - name: Get the approved post (new flow)
         if: steps.due.outputs.flow == 'new' && steps.due.outputs.due == 'yes'
