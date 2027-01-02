@@ -22,6 +22,16 @@ on:
       energy:
         description: 'feeling in the voice, 0.7 to 1.2 (empty: as the story was written)'
         default: ''
+      voice:
+        description: 'clone: Chatterbox. auto: Gemini Flash, then Flash-Lite, then the clone. flash, lite: only that one, then the clone'
+        type: choice
+        options: [clone, auto, flash, lite]
+        default: clone
+      look:
+        description: 'film: places, a camera and a feeling for each line. cards: the plain look'
+        type: choice
+        options: [cards, film]
+        default: cards
 
 permissions:
   contents: read
@@ -33,6 +43,7 @@ concurrency:
 
 env:
   APP_REF: ${{ inputs.ref }}
+  LOOK: ${{ inputs.look }}
 
 jobs:
   story:
@@ -62,9 +73,46 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: story, path: out/, retention-days: 3 }
 
-  voice:
+  # Gemini reads the whole Reel in one call (app task T-390). If it can't, the clone below speaks.
+  speak:
     needs: story
-    if: ${{ !cancelled() && (needs.story.result == 'success' || inputs.from_run != '') }}
+    if: ${{ !cancelled() && inputs.voice != 'clone' && (needs.story.result == 'success' || inputs.from_run != '') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      done: ${{ steps.say.outputs.done }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: DnyaneshKawade/TrackMeFit
+          ref: ${{ env.APP_REF }}
+          token: ${{ secrets.APP_REPO_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund > /dev/null
+      - uses: actions/download-artifact@v4
+        with:
+          name: story
+          path: out
+          run-id: ${{ inputs.from_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Speak with Gemini
+        id: say
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          VOICE: ${{ inputs.voice }}
+          OUT: out
+          VOICE_DIR: voice
+        run: npx vite-node social/studio/study-voice-run.ts
+      - uses: actions/upload-artifact@v4
+        with: { name: voice-gemini, path: voice/, retention-days: 3 }
+
+  voice:
+    needs: [story, speak]
+    if: ${{ !cancelled() && (needs.story.result == 'success' || inputs.from_run != '') && needs.speak.outputs.done != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
@@ -108,8 +156,8 @@ jobs:
         with: { name: 'voice-${{ matrix.part }}', path: voice/, retention-days: 3 }
 
   reel:
-    needs: voice
-    if: ${{ !cancelled() && needs.voice.result == 'success' }}
+    needs: [speak, voice]
+    if: ${{ !cancelled() && (needs.voice.result == 'success' || needs.speak.outputs.done == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -146,5 +194,6 @@ jobs:
           name: reel
           path: |
             out/reel.mp4
+            out/cover.jpg
             out/*.json
           retention-days: 7
